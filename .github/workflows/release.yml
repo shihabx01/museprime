@@ -81,28 +81,49 @@ jobs:
       - name: Fetch sing-box sidecar binaries
         run: node scripts/fetch-sing-box.mjs --targets x86_64-pc-windows-msvc
 
-      - name: Build MusePrime (Tauri, NSIS installer)
-        run: npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.desktop.conf.json --ci
+      - name: Build MusePrime (Tauri, MSI + NSIS installers)
+        run: npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis,msi --config src-tauri/tauri.desktop.conf.json --ci
 
-      - name: Collect Windows installer
+      - name: Collect Windows packages (MSI, NSIS, Portable ZIP)
         env:
           VER: ${{ needs.version.outputs.version }}
         shell: bash
         run: |
           mkdir -p out
           exe=$(find src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis -maxdepth 1 -type f -name '*-setup.exe' | head -n 1)
+          msi=$(find src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi -maxdepth 1 -type f -name '*.msi' | head -n 1)
+          app_bin="src-tauri/target/x86_64-pc-windows-msvc/release/museprime.exe"
+          sing_bin="src-tauri/binaries/sing-box-x86_64-pc-windows-msvc.exe"
           if [ -z "$exe" ]; then
             echo "::error::No NSIS *-setup.exe found"
             exit 1
           fi
+          if [ -z "$msi" ]; then
+            echo "::error::No WiX *.msi found"
+            exit 1
+          fi
+          if [ ! -f "$app_bin" ]; then
+            echo "::error::Compiled museprime.exe not found at $app_bin"
+            exit 1
+          fi
           cp "$exe" "out/MusePrime_${VER}_x64-setup.exe"
+          cp "$msi" "out/MusePrime_${VER}_x64.msi"
+          mkdir -p "portable_stage/MusePrime_${VER}_x64"
+          cp "$app_bin" "portable_stage/MusePrime_${VER}_x64/MusePrime.exe"
+          if [ -f "$sing_bin" ]; then
+            cp "$sing_bin" "portable_stage/MusePrime_${VER}_x64/sing-box.exe"
+          fi
+          powershell.exe -NoProfile -Command "Compress-Archive -Path 'portable_stage/MusePrime_${VER}_x64' -DestinationPath 'out/MusePrime_${VER}_x64-portable.zip' -Force"
           ls -lh out
 
-      - name: Upload Windows installer artifact
+      - name: Upload Windows packages artifact
         uses: actions/upload-artifact@v4
         with:
           name: museprime-windows-x64
-          path: out/MusePrime_*_x64-setup.exe
+          path: |
+            out/MusePrime_*_x64.msi
+            out/MusePrime_*_x64-setup.exe
+            out/MusePrime_*_x64-portable.zip
           if-no-files-found: error
 
   android:
@@ -331,8 +352,12 @@ jobs:
             echo ""
             echo "| Platform | Package |"
             echo "| :--- | :--- |"
-            echo "| 🪟 **Windows x64** | \`MusePrime_${VER}_x64-setup.exe\` |"
+            echo "| 🪟 **Windows x64 (MSI Installer — Recommended)** | \`MusePrime_${VER}_x64.msi\` |"
+            echo "| 🪟 **Windows x64 (Portable ZIP — No Install)** | \`MusePrime_${VER}_x64-portable.zip\` |"
+            echo "| 🪟 **Windows x64 (NSIS Setup)** | \`MusePrime_${VER}_x64-setup.exe\` |"
             echo "| 🤖 **Android (Universal — ARM64 + ARMv7a)** | \`MusePrime_${VER}_android.apk\` |"
+            echo ""
+            echo "> **Windows SmartScreen / Defender Note:** MusePrime is 100% open source and built transparently via GitHub Actions. Because this free indie release is not signed with a paid EV certificate, Windows SmartScreen or Defender may occasionally show a false-positive warning on \`.exe\` installers — use the **\`.msi\` installer** or **Portable \`.zip\`**, or click **More info → Run anyway**."
             echo ""
             echo "> **In-App Auto-Updates:** Already on v0.9.6+? Open MusePrime and check for updates inside the app to download and install new releases in 1 click without uninstalling."
           } > release_body.md

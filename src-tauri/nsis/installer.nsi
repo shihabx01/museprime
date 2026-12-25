@@ -698,8 +698,7 @@ Section Install
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 
   ${If} ${FileExists} "$INSTDIR\sing-box.exe"
-    nsExec::ExecToLog 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-Process -Name sing-box -ErrorAction SilentlyContinue | Where-Object { $$_.Path -ieq $\'$INSTDIR\sing-box.exe$\' } | Stop-Process -Force -ErrorAction SilentlyContinue"'
-    Sleep 300
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\sing-box.exe" "sing-box"
   ${EndIf}
   File "${MAINBINARYSRCPATH}"
 
@@ -838,8 +837,7 @@ Section Uninstall
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 
   ${If} ${FileExists} "$INSTDIR\sing-box.exe"
-    nsExec::ExecToLog 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-Process -Name sing-box -ErrorAction SilentlyContinue | Where-Object { $$_.Path -ieq $\'$INSTDIR\sing-box.exe$\' } | Stop-Process -Force -ErrorAction SilentlyContinue"'
-    Sleep 300
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\sing-box.exe" "sing-box"
   ${EndIf}
 
   ; Delete the app directory and its content from disk
