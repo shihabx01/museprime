@@ -70,6 +70,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-on-failure: true
 
       - name: Install prebuilt XcodeGen & expose toolchains to Xcode Run Scripts
         run: |
@@ -135,10 +136,50 @@ jobs:
         working-directory: src-tauri/mobile-sing-box
         run: go mod download
 
-      - name: Initialize Tauri iOS Xcode project
-        run: npm run tauri -- ios init --ci --skip-targets-install
+      - name: Initialize Tauri iOS Xcode project & link libresolv
+        run: |
+          set -euo pipefail
+          npm run tauri -- ios init --ci --skip-targets-install
+          python3 - <<'PY'
+          import pathlib, re
+
+          p = pathlib.Path("src-tauri/gen/apple/project.yml")
+          text = p.read_text(encoding="utf-8")
+          if "-lresolv" not in text:
+              if "OTHER_LDFLAGS:" in text:
+                  # Append -lresolv to existing OTHER_LDFLAGS list or scalar
+                  lines = text.splitlines(True)
+                  out = []
+                  for i, line in enumerate(lines):
+                      out.append(line)
+                      m = re.match(r'^(\s*)OTHER_LDFLAGS:\s*(.*)$', line)
+                      if m:
+                          indent, val = m.group(1), m.group(2).strip()
+                          if val == "":
+                              out.append(f"{indent}  - -lresolv\n")
+                          elif val.startswith("[") and val.endswith("]"):
+                              out[-1] = f'{indent}OTHER_LDFLAGS: {val[:-1]}, "-lresolv"]\n'
+                          else:
+                              out[-1] = f'{indent}OTHER_LDFLAGS: "{val.strip(chr(34))} -lresolv"\n'
+                  text = "".join(out)
+              else:
+                  m = re.search(r'^(\s*)base:\s*$', text, re.M)
+                  assert m, "Could not find settings.base in project.yml"
+                  indent = m.group(1) + "  "
+                  pos = m.end()
+                  text = text[:pos] + f'\n{indent}OTHER_LDFLAGS: ["$(inherited)", "-lresolv"]' + text[pos:]
+              p.write_text(text, encoding="utf-8")
+          print("=== Patched project.yml (OTHER_LDFLAGS context) ===")
+          for ln in p.read_text(encoding="utf-8").splitlines():
+              if any(k in ln for k in ("OTHER_LDFLAGS", "resolv", "FRAMEWORK", "LIBRARY")):
+                  print(ln)
+          PY
+          (cd src-tauri/gen/apple && xcodegen generate)
+          grep -n "resolv" src-tauri/gen/apple/*.xcodeproj/project.pbxproj
 
       - name: Build unsigned arm64 iOS archive via Tauri CLI
+        env:
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "4"
         run: npm run tauri -- ios build --target aarch64 --no-sign --archive-only --ci
 
       - name: Package & verify unsigned arm64 IPA
