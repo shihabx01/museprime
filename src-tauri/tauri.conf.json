@@ -17,7 +17,7 @@
   },
   "bundle": {
     "active": true,
-    "shortDescription": "Muse multi-account manager (unofficial fork)",
+    "shortDescription": "Multi-AI account manager with isolated sessions",
     "targets": [
       "dmg",
       "nsis"

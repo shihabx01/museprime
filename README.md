@@ -213,16 +213,11 @@ If MusePrime saves you time, you can support its development via **Binance Pay**
 
 ---
 
-## 🙏 Credit & License
+## 📄 License
 
-MusePrime is a Muse-focused fork of [ldjx7/multi-agent-account-manager](https://github.com/ldjx7/multi-agent-account-manager) by **ldjx7**, licensed under the **Apache License 2.0**. All original copyright and license notices are preserved — see [LICENSE](LICENSE) for full details.
+Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE) for full details.
 
-**Key fork changes:**
-- Rebranded to **MusePrime** (`com.museprime.app`) with custom branding, icons, and signed Android builds
-- Focused exclusively on the **Muse** provider
-- Removed upstream community/sponsor links and connected in-app auto-updater to MusePrime GitHub Releases (`latest.json`)
-
-<sub>MusePrime is an independent open-source project and is not affiliated with or endorsed by Meta.</sub>
+<sub>MusePrime is an independent open-source project and is not affiliated with or endorsed by Meta, OpenAI, Anthropic, Google, DeepSeek, or xAI.</sub>
 
 ---
 
