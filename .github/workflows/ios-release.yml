@@ -10,10 +10,10 @@ on:
       runner:
         description: "GitHub macOS runner pool"
         type: choice
-        default: "xcode-27"
+        default: "macos-26-intel"
         options:
-          - xcode-27
           - macos-26-intel
+          - xcode-27
           - macos-26
           - macos-15-intel
           - macos-15
@@ -30,7 +30,7 @@ jobs:
   ios:
     name: iOS arm64 (Unsigned Sideload IPA)
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -51,7 +51,7 @@ jobs:
           VER="${TAG#v}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
-          echo "Target release: ${TAG} (version ${VER}) on runner ${{ inputs.runner || 'macos-15-intel' }}"
+          echo "Target release: ${TAG} (version ${VER}) on runner ${{ inputs.runner || 'macos-26-intel' }}"
 
       - uses: actions/setup-node@v4
         with:
@@ -71,18 +71,41 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Ensure xcodegen & expose toolchains to Xcode Run Scripts
+      - name: Install prebuilt XcodeGen & expose toolchains to Xcode Run Scripts
         run: |
+          set -euo pipefail
+          sudo mkdir -p /usr/local/bin /usr/local/share
           if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
+            XG_DIR="$RUNNER_TEMP/xcodegen"
+            rm -rf "$XG_DIR" && mkdir -p "$XG_DIR"
+            curl -fsSL "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip" -o "$XG_DIR/xcodegen.zip"
+            unzip -q "$XG_DIR/xcodegen.zip" -d "$XG_DIR"
+            if [ -f "$XG_DIR/xcodegen/install.sh" ]; then
+              chmod +x "$XG_DIR/xcodegen/install.sh"
+              (cd "$XG_DIR/xcodegen" && sudo ./install.sh)
+            else
+              XG_BIN="$(find "$XG_DIR" -type f -name xcodegen | head -n 1)"
+              sudo install -m 0755 "$XG_BIN" /usr/local/bin/xcodegen
+              if [ -d "$XG_DIR/xcodegen/share/xcodegen" ]; then
+                sudo cp -R "$XG_DIR/xcodegen/share/xcodegen" /usr/local/share/
+              fi
+            fi
           fi
-          sudo mkdir -p /usr/local/bin
+
+          # Avoid 14-minute Homebrew source-build of libimobiledevice on Intel runners;
+          # idevicesyslog is only used for USB device log streaming, never for IPA builds.
+          if ! command -v idevicesyslog >/dev/null 2>&1; then
+            printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/idevicesyslog >/dev/null
+            sudo chmod +x /usr/local/bin/idevicesyslog
+          fi
+
           for bin in node npm npx cargo rustc rustup go xcodegen; do
             bin_path="$(command -v "$bin" || true)"
             if [ -n "$bin_path" ] && [ "$bin_path" != "/usr/local/bin/$bin" ]; then
               sudo ln -sf "$bin_path" "/usr/local/bin/$bin"
             fi
           done
+
           echo "Host arch: $(uname -m)"
           echo "Xcode version:"
           xcodebuild -version
@@ -105,10 +128,8 @@ jobs:
             fs.writeFileSync("src-tauri/Cargo.toml", cargo.replace(/^version = "[^"]+"/m, `version = "${ver}"`));
           '
 
-      - name: Install JS dependencies & build frontend dist
-        run: |
-          npm ci
-          npm run build
+      - name: Install JS dependencies
+        run: npm ci
 
       - name: Download Go modules for mobile sing-box
         working-directory: src-tauri/mobile-sing-box
@@ -117,76 +138,27 @@ jobs:
       - name: Initialize Tauri iOS Xcode project
         run: npm run tauri -- ios init --ci --skip-targets-install
 
-      - name: Archive unsigned arm64 iOS app via xcodebuild
-        run: |
-          set -euo pipefail
-          PROJ="$(find src-tauri/gen/apple -maxdepth 1 -name '*.xcodeproj' | sort | head -n 1)"
-          if [ -z "$PROJ" ]; then
-            echo "::error::No .xcodeproj generated under src-tauri/gen/apple"
-            ls -la src-tauri/gen/apple || true
-            exit 1
-          fi
-          echo "Using Xcode project: $PROJ"
-          LIST_JSON="$(xcodebuild -project "$PROJ" -list -json)"
-          echo "$LIST_JSON"
-
-          SCHEME="$(python3 -c '
-          import json, sys
-          data = json.loads(sys.argv[1]).get("project", {})
-          schemes = data.get("schemes", [])
-          for s in schemes:
-              if s.lower().endswith("_ios") or s.lower().endswith("ios"):
-                  print(s)
-                  sys.exit(0)
-          if schemes:
-              print(schemes[0])
-          ' "$LIST_JSON")"
-
-          CONFIG="$(python3 -c '
-          import json, sys
-          data = json.loads(sys.argv[1]).get("project", {})
-          configs = data.get("configurations", [])
-          for preferred in ("release", "Release"):
-              if preferred in configs:
-                  print(preferred)
-                  sys.exit(0)
-          for c in configs:
-              if "release" in c.lower():
-                  print(c)
-                  sys.exit(0)
-          if configs:
-              print(configs[0])
-          ' "$LIST_JSON")"
-
-          echo "Resolved SCHEME=${SCHEME} CONFIG=${CONFIG}"
-          if [ -z "$SCHEME" ] || [ -z "$CONFIG" ]; then
-            echo "::error::Failed to resolve Xcode scheme or configuration"
-            exit 1
-          fi
-
-          xcodebuild \
-            -project "$PROJ" \
-            -scheme "$SCHEME" \
-            -configuration "$CONFIG" \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            -archivePath "$RUNNER_TEMP/MusePrime.xcarchive" \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            DEVELOPMENT_TEAM="" \
-            archive
+      - name: Build unsigned arm64 iOS archive via Tauri CLI
+        run: npm run tauri -- ios build --target aarch64 --no-sign --archive-only --ci
 
       - name: Package & verify unsigned arm64 IPA
         env:
           VER: ${{ steps.target.outputs.version }}
         run: |
           set -euo pipefail
-          APPS_DIR="$RUNNER_TEMP/MusePrime.xcarchive/Products/Applications"
-          APP_PATH="$(find "$APPS_DIR" -maxdepth 1 -name '*.app' | sort | head -n 1)"
+          ARCHIVE="$(find src-tauri/gen/apple/build -maxdepth 4 -type d -name '*.xcarchive' | sort | head -n 1)"
+          if [ -z "$ARCHIVE" ] || [ ! -d "$ARCHIVE" ]; then
+            echo "::error::No .xcarchive found under src-tauri/gen/apple/build"
+            find src-tauri/gen/apple -maxdepth 4 || true
+            exit 1
+          fi
+          echo "Using xcarchive: $ARCHIVE"
+
+          APPS_DIR="$ARCHIVE/Products/Applications"
+          APP_PATH="$(find "$APPS_DIR" -maxdepth 1 -type d -name '*.app' | sort | head -n 1)"
           if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
             echo "::error::No .app bundle found inside $APPS_DIR"
-            find "$RUNNER_TEMP/MusePrime.xcarchive" -maxdepth 3 || true
+            find "$ARCHIVE" -maxdepth 3 || true
             exit 1
           fi
           echo "Archived app bundle: $APP_PATH"
