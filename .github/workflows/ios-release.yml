@@ -289,3 +289,81 @@ jobs:
           else
             echo "::warning::Release $TAG does not exist yet — IPA uploaded as workflow artifact only."
           fi
+
+      - name: Update altstore.json iOS source manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.target.outputs.tag }}
+          VER: ${{ steps.target.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          IPA="out/MusePrime_${VER}_ios.ipa"
+          if [ ! -f "altstore.json" ] || [ ! -f "$IPA" ]; then
+            exit 0
+          fi
+          python3 - "$VER" "$TAG" "$REPO" "$IPA" <<'PY'
+          import datetime, json, pathlib, sys
+          ver, tag, repo, ipa_path = sys.argv[1:5]
+          p = pathlib.Path("altstore.json")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          size = pathlib.Path(ipa_path).stat().st_size
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          url = f"https://github.com/{repo}/releases/download/{tag}/MusePrime_{ver}_ios.ipa"
+          desc = f"MusePrime v{ver} for iOS 16+ (arm64) — latest fixes, isolated multi-AI containers, and proxy support."
+          app = data["apps"][0]
+          app["version"] = ver
+          app["versionDate"] = now
+          app["versionDescription"] = desc
+          app["downloadURL"] = url
+          app["size"] = size
+          versions = [v for v in app.get("versions", []) if v.get("version") != ver]
+          versions.insert(0, {
+              "version": ver,
+              "date": now,
+              "localizedDescription": desc,
+              "downloadURL": url,
+              "size": size,
+              "minOSVersion": "16.0",
+          })
+          app["versions"] = versions[:10]
+          p.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+          PY
+          if ! git diff --quiet altstore.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+            git fetch origin main --depth=1
+            git checkout -B main FETCH_HEAD
+            git checkout -- altstore.json || true
+            python3 - "$VER" "$TAG" "$REPO" "$IPA" <<'PY'
+          import datetime, json, pathlib, sys
+          ver, tag, repo, ipa_path = sys.argv[1:5]
+          p = pathlib.Path("altstore.json")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          size = pathlib.Path(ipa_path).stat().st_size
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          url = f"https://github.com/{repo}/releases/download/{tag}/MusePrime_{ver}_ios.ipa"
+          desc = f"MusePrime v{ver} for iOS 16+ (arm64) — latest fixes, isolated multi-AI containers, and proxy support."
+          app = data["apps"][0]
+          app["version"] = ver
+          app["versionDate"] = now
+          app["versionDescription"] = desc
+          app["downloadURL"] = url
+          app["size"] = size
+          versions = [v for v in app.get("versions", []) if v.get("version") != ver]
+          versions.insert(0, {
+              "version": ver,
+              "date": now,
+              "localizedDescription": desc,
+              "downloadURL": url,
+              "size": size,
+              "minOSVersion": "16.0",
+          })
+          app["versions"] = versions[:10]
+          p.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+          PY
+            git add altstore.json
+            git commit -m "chore(ios): update altstore.json for v${VER} [skip ci]"
+            git push origin main
+          fi

@@ -1,0 +1,91 @@
+{
+  "name": "MusePrime Official Source",
+  "identifier": "com.museprime.source",
+  "subtitle": "Unlimited multi-AI workspace for iPhone (100% Free & Open Source)",
+  "description": "Official iOS sideload repository for MusePrime by Shihab Mahmud. Add this source in SideStore, AltStore, ESign, Feather, or Scarlet for 1-tap installs and automatic updates.",
+  "iconURL": "https://raw.githubusercontent.com/shihabx01/museprime/main/public/museprime-logo-rounded.png",
+  "website": "https://github.com/shihabx01/museprime",
+  "sourceURL": "https://raw.githubusercontent.com/shihabx01/museprime/main/altstore.json",
+  "tintColor": "#2563EB",
+  "featuredApps": [
+    "com.museprime.app"
+  ],
+  "apps": [
+    {
+      "name": "MusePrime",
+      "bundleIdentifier": "com.museprime.app",
+      "developerName": "Shihab Mahmud",
+      "subtitle": "Unlimited Multi-AI Account Manager",
+      "localizedDescription": "Run unlimited Muse, ChatGPT, Gemini, Claude, DeepSeek, Grok, Manus & Perplexity accounts in one clean iPhone app — each in its own isolated container with zero tab chaos, zero ads, and zero paywalls.\n\nHighlights:\n• Unlimited isolated AI sessions in one workspace\n• Broadcast one prompt across multiple AI accounts\n• Compare AI answers side by side\n• Per-account proxy & custom timezone support\n• Privacy PIN lock, Prompt Templates & Global Notebook\n• Encrypted LAN/QR sync with Windows & Android",
+      "iconURL": "https://raw.githubusercontent.com/shihabx01/museprime/main/public/museprime-logo-rounded.png",
+      "tintColor": "#2563EB",
+      "category": "productivity",
+      "version": "0.9.13",
+      "versionDate": "2026-12-26T06:37:00Z",
+      "versionDescription": "First official iOS 16+ arm64 release with isolated WKWebView multi-account containers, native sing-box proxy support, QR LAN sync, and refreshed MusePrime branding.",
+      "downloadURL": "https://github.com/shihabx01/museprime/releases/download/v0.9.13/MusePrime_0.9.13_ios.ipa",
+      "size": 18407384,
+      "screenshotURLs": [
+        "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png",
+        "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png",
+        "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png",
+        "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png"
+      ],
+      "screenshots": {
+        "iphone": [
+          {
+            "imageURL": "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png",
+            "width": 824,
+            "height": 1830
+          },
+          {
+            "imageURL": "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png",
+            "width": 824,
+            "height": 1830
+          },
+          {
+            "imageURL": "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png",
+            "width": 824,
+            "height": 1830
+          },
+          {
+            "imageURL": "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png",
+            "width": 824,
+            "height": 1830
+          }
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.9.13",
+          "date": "2026-12-26T06:37:00Z",
+          "localizedDescription": "First official iOS 16+ arm64 release with isolated WKWebView multi-account containers, native sing-box proxy support, QR LAN sync, and refreshed MusePrime branding.",
+          "downloadURL": "https://github.com/shihabx01/museprime/releases/download/v0.9.13/MusePrime_0.9.13_ios.ipa",
+          "size": 18407384,
+          "minOSVersion": "16.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSPhotoLibraryAddUsageDescription": "Save images and media files to your Photos library",
+          "NSCameraUsageDescription": "Scan QR codes for LAN sync and quick account setup",
+          "NSLocalNetworkUsageDescription": "Sync encrypted MusePrime sessions across your devices on the same Wi-Fi network"
+        }
+      }
+    }
+  ],
+  "news": [
+    {
+      "title": "MusePrime for iOS is Live!",
+      "identifier": "museprime-ios-launch-0.9.13",
+      "caption": "Run unlimited isolated Muse & multi-AI accounts right on your iPhone — 100% free & open source.",
+      "date": "2026-12-26T06:37:00Z",
+      "tintColor": "#2563EB",
+      "imageURL": "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png",
+      "notify": true,
+      "url": "https://github.com/shihabx01/museprime/releases/latest",
+      "appID": "com.museprime.app"
+    }
+  ]
+}

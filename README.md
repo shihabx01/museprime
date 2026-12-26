@@ -102,12 +102,12 @@ no browser tab clutter, no ads, no extra sign-up.
 | :--- | :--- | :--- | :--- |
 | 🪟 **Windows** | MSI / Portable ZIP / `.exe` | Windows 10 / 11 (x64) | [**Download Latest (MSI / ZIP)**](https://github.com/shihabx01/museprime/releases/latest) |
 | 🤖 **Android** | Universal Signed APK (`.apk`) | Android 7.0+ (ARM64 & ARMv7a) | [**Download Latest `.apk`**](https://github.com/shihabx01/museprime/releases/latest) |
-| 🍎 **iOS** | Unsigned Sideload IPA (`.ipa`) | iOS 16.0+ (arm64 iPhone) | [**Download Latest `.ipa`**](https://github.com/shihabx01/museprime/releases/latest) |
+| 🍎 **iOS** | Unsigned Sideload IPA (`.ipa`) | iOS 16.0+ (arm64 iPhone) | [**Download Latest `.ipa`**](https://github.com/shihabx01/museprime/releases/latest) · [**AltStore / SideStore Source**](https://raw.githubusercontent.com/shihabx01/museprime/main/altstore.json) |
 | 💻 **macOS** | Source build | macOS 14+ | [Build from source](#%EF%B8%8F-building-from-source) |
 
 > **Windows:** Installer is not code-signed yet — if SmartScreen prompts, click **More info → Run anyway**.  
 > **Android:** Allow **Install unknown apps** when prompted, then install the signed `.apk`. Future updates install in 1 click directly inside MusePrime, F-Droid, or Obtainium!  
-> **iOS:** Install the unsigned `.ipa` on iPhone via **SideStore**, **AltStore**, **Sideloadly**, **ESign**, or **TrollStore**.
+> **iOS:** Add our source (`https://raw.githubusercontent.com/shihabx01/museprime/main/altstore.json`) in **SideStore**, **AltStore**, **ESign**, **Feather**, or **Scarlet** for 1-tap install & updates — or sideload the `.ipa` directly with **Sideloadly** / **TrollStore**.
 
 ---
 
