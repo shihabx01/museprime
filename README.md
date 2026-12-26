@@ -20,6 +20,8 @@ no browser tab clutter, no ads, no extra sign-up.
 <br />
 
 [![Release](https://img.shields.io/github/v/release/shihabx01/museprime?style=flat-square&color=2563eb&label=Version)](https://github.com/shihabx01/museprime/releases)
+[![Total Downloads](https://img.shields.io/github/downloads/shihabx01/museprime/total?style=flat-square&color=10b981&label=Downloads)](https://github.com/shihabx01/museprime/releases)
+[![Latest Downloads](https://img.shields.io/github/downloads/shihabx01/museprime/latest/total?style=flat-square&color=0ea5e9&label=Latest)](https://github.com/shihabx01/museprime/releases/latest)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Android-0ea5e9?style=flat-square)](#%EF%B8%8F-download)
 [![License](https://img.shields.io/badge/License-Apache_2.0-10b981?style=flat-square)](LICENSE)
 [![Build & Release](https://github.com/shihabx01/museprime/actions/workflows/release.yml/badge.svg)](https://github.com/shihabx01/museprime/actions/workflows/release.yml)
@@ -96,8 +98,8 @@ no browser tab clutter, no ads, no extra sign-up.
 
 | Platform | Package | Requirements | Latest Release |
 | :--- | :--- | :--- | :--- |
-| 🪟 **Windows** | NSIS Installer (`.exe`) | Windows 10 / 11 (x64) | [**Download Latest `.exe`**](https://github.com/shihabx01/museprime/releases/latest) |
-| 🤖 **Android** | Signed APK (`.apk`) | Android 7.0+ (ARM64) | [**Download Latest `.apk`**](https://github.com/shihabx01/museprime/releases/latest) |
+| 🪟 **Windows** | MSI / Portable ZIP / `.exe` | Windows 10 / 11 (x64) | [**Download Latest (MSI / ZIP)**](https://github.com/shihabx01/museprime/releases/latest) |
+| 🤖 **Android** | Universal Signed APK (`.apk`) | Android 7.0+ (ARM64 & ARMv7a) | [**Download Latest `.apk`**](https://github.com/shihabx01/museprime/releases/latest) |
 | 🍎 **macOS / iOS** | Source build | macOS 14+ / iOS 16+ | [Build from source](#%EF%B8%8F-building-from-source) |
 
 > **Windows:** Installer is not code-signed yet — if SmartScreen prompts, click **More info → Run anyway**.  
