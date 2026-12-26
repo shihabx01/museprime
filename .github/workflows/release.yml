@@ -1,4 +1,4 @@
-name: Build & Release (Windows + Android + iOS)
+name: Build & Release (Windows + Android)
 
 on:
   workflow_dispatch:
@@ -275,207 +275,16 @@ jobs:
           path: out/MusePrime_*_android.apk
           if-no-files-found: error
 
-  ios:
-    name: iOS arm64 (Unsigned Sideload IPA)
-    needs: version
-    runs-on: macos-15
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: src-tauri/mobile-sing-box/go.mod
-          cache-dependency-path: src-tauri/mobile-sing-box/go.sum
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-ios
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Ensure xcodegen & expose toolchains to Xcode Run Scripts
-        run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
-          fi
-          sudo mkdir -p /usr/local/bin
-          for bin in node npm npx cargo rustc rustup go xcodegen; do
-            bin_path="$(command -v "$bin" || true)"
-            if [ -n "$bin_path" ] && [ "$bin_path" != "/usr/local/bin/$bin" ]; then
-              sudo ln -sf "$bin_path" "/usr/local/bin/$bin"
-            fi
-          done
-          echo "Xcode version:"
-          xcodebuild -version
-          echo "Tool versions:"
-          node -v && npm -v && rustc -V && go version && xcodegen --version
-
-      - name: Stamp version ${{ needs.version.outputs.version }}
-        env:
-          VER: ${{ needs.version.outputs.version }}
-        run: |
-          node -e '
-            const fs = require("fs");
-            const ver = process.env.VER;
-            for (const p of ["package.json", "src-tauri/tauri.conf.json"]) {
-              const j = JSON.parse(fs.readFileSync(p, "utf8"));
-              j.version = ver;
-              fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");
-            }
-            const cargo = fs.readFileSync("src-tauri/Cargo.toml", "utf8");
-            fs.writeFileSync("src-tauri/Cargo.toml", cargo.replace(/^version = "[^"]+"/m, `version = "${ver}"`));
-          '
-
-      - name: Install JS dependencies & build frontend dist
-        run: |
-          npm ci
-          npm run build
-
-      - name: Download Go modules for mobile sing-box
-        working-directory: src-tauri/mobile-sing-box
-        run: go mod download
-
-      - name: Initialize Tauri iOS Xcode project
-        run: npm run tauri -- ios init --ci --skip-targets-install
-
-      - name: Archive unsigned arm64 iOS app via xcodebuild
-        run: |
-          set -euo pipefail
-          PROJ="$(find src-tauri/gen/apple -maxdepth 1 -name '*.xcodeproj' | sort | head -n 1)"
-          if [ -z "$PROJ" ]; then
-            echo "::error::No .xcodeproj generated under src-tauri/gen/apple"
-            ls -la src-tauri/gen/apple || true
-            exit 1
-          fi
-          echo "Using Xcode project: $PROJ"
-          LIST_JSON="$(xcodebuild -project "$PROJ" -list -json)"
-          echo "$LIST_JSON"
-
-          SCHEME="$(python3 -c '
-          import json, sys
-          data = json.loads(sys.argv[1]).get("project", {})
-          schemes = data.get("schemes", [])
-          for s in schemes:
-              if s.lower().endswith("_ios") or s.lower().endswith("ios"):
-                  print(s)
-                  sys.exit(0)
-          if schemes:
-              print(schemes[0])
-          ' "$LIST_JSON")"
-
-          CONFIG="$(python3 -c '
-          import json, sys
-          data = json.loads(sys.argv[1]).get("project", {})
-          configs = data.get("configurations", [])
-          for preferred in ("release", "Release"):
-              if preferred in configs:
-                  print(preferred)
-                  sys.exit(0)
-          for c in configs:
-              if "release" in c.lower():
-                  print(c)
-                  sys.exit(0)
-          if configs:
-              print(configs[0])
-          ' "$LIST_JSON")"
-
-          echo "Resolved SCHEME=${SCHEME} CONFIG=${CONFIG}"
-          if [ -z "$SCHEME" ] || [ -z "$CONFIG" ]; then
-            echo "::error::Failed to resolve Xcode scheme or configuration"
-            exit 1
-          fi
-
-          xcodebuild \
-            -project "$PROJ" \
-            -scheme "$SCHEME" \
-            -configuration "$CONFIG" \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            -archivePath "$RUNNER_TEMP/MusePrime.xcarchive" \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            DEVELOPMENT_TEAM="" \
-            archive
-
-      - name: Package & verify unsigned arm64 IPA
-        env:
-          VER: ${{ needs.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          APPS_DIR="$RUNNER_TEMP/MusePrime.xcarchive/Products/Applications"
-          APP_PATH="$(find "$APPS_DIR" -maxdepth 1 -name '*.app' | sort | head -n 1)"
-          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
-            echo "::error::No .app bundle found inside $APPS_DIR"
-            find "$RUNNER_TEMP/MusePrime.xcarchive" -maxdepth 3 || true
-            exit 1
-          fi
-          echo "Archived app bundle: $APP_PATH"
-
-          PLIST="$APP_PATH/Info.plist"
-          BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")"
-          DISPLAY_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$PLIST")"
-          EXEC_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST")"
-          SHORT_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")"
-
-          echo "Bundle ID:    $BUNDLE_ID"
-          echo "Display Name: $DISPLAY_NAME"
-          echo "Executable:   $EXEC_NAME"
-          echo "Version:      $SHORT_VER"
-
-          if [ "$BUNDLE_ID" != "com.museprime.app" ]; then
-            echo "::error::Unexpected CFBundleIdentifier: $BUNDLE_ID"
-            exit 1
-          fi
-          if [ "$DISPLAY_NAME" != "MusePrime" ]; then
-            echo "::error::Unexpected CFBundleDisplayName: $DISPLAY_NAME"
-            exit 1
-          fi
-          if [ ! -f "$APP_PATH/$EXEC_NAME" ]; then
-            echo "::error::Missing executable $APP_PATH/$EXEC_NAME"
-            exit 1
-          fi
-
-          file "$APP_PATH/$EXEC_NAME"
-          lipo -info "$APP_PATH/$EXEC_NAME" | grep -q "arm64"
-
-          STAGE="$RUNNER_TEMP/ipa_stage"
-          rm -rf "$STAGE"
-          mkdir -p "$STAGE/Payload" out
-          cp -R "$APP_PATH" "$STAGE/Payload/"
-
-          OUT_IPA="$(pwd)/out/MusePrime_${VER}_ios.ipa"
-          (cd "$STAGE" && zip -qry "$OUT_IPA" Payload)
-          unzip -tq "$OUT_IPA"
-          ls -lh out
-
-      - name: Upload iOS IPA artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: museprime-ios-ipa
-          path: out/MusePrime_*_ios.ipa
-          if-no-files-found: error
-
   publish:
     name: Publish Latest GitHub Release + latest.json
-    needs: [version, windows, android, ios]
+    needs: [version, windows, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 10
 
-      - name: Download Windows, Android & iOS artifacts
+      - name: Download Windows & Android artifacts
         uses: actions/download-artifact@v4
         with:
           path: dist
@@ -547,9 +356,6 @@ jobs:
             echo "| 🪟 **Windows x64 (Portable ZIP — No Install)** | \`MusePrime_${VER}_x64-portable.zip\` |"
             echo "| 🪟 **Windows x64 (NSIS Setup)** | \`MusePrime_${VER}_x64-setup.exe\` |"
             echo "| 🤖 **Android (Universal — ARM64 + ARMv7a)** | \`MusePrime_${VER}_android.apk\` |"
-            echo "| 🍎 **iOS 16+ (Unsigned IPA — SideStore / AltStore / Sideloadly / TrollStore)** | \`MusePrime_${VER}_ios.ipa\` |"
-            echo ""
-            echo "> **iOS Sideloading Note:** \`MusePrime_${VER}_ios.ipa\` is an unsigned \`arm64\` IPA for iOS 16.0+. Install on your iPhone using **SideStore**, **AltStore**, **Sideloadly**, **ESign**, or **TrollStore** (free Apple ID works with SideStore / AltStore / Sideloadly)."
             echo ""
             echo "> **Windows SmartScreen / Defender Note:** MusePrime is 100% open source and built transparently via GitHub Actions. Because this free indie release is not signed with a paid EV certificate, Windows SmartScreen or Defender may occasionally show a false-positive warning on \`.exe\` installers — use the **\`.msi\` installer** or **Portable \`.zip\`**, or click **More info → Run anyway**."
             echo ""
