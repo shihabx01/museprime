@@ -2,11 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleDisplayName</key>
+  <string>MusePrime</string>
   <key>LSSupportsOpeningDocumentsInPlace</key>
   <true/>
   <key>UIFileSharingEnabled</key>
   <true/>
   <key>NSPhotoLibraryAddUsageDescription</key>
-  <string>保存图片和媒体文件到您的系统相册</string>
+  <string>Save images and media files to your Photos library</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Scan QR codes for LAN sync and quick account setup</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Sync encrypted MusePrime sessions across your devices on the same Wi-Fi network</string>
 </dict>
 </plist>

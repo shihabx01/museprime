@@ -8,7 +8,7 @@
 
 ### One app. Every Muse account. Zero tab chaos.
 
-A free, local-first multi-account client for **Muse** on **Windows** and **Android** —<br />
+A free, local-first multi-account client for **Muse** on **Windows**, **Android**, and **iOS** —<br />
 no browser tab clutter, no ads, no extra sign-up.
 
 <br />
@@ -16,13 +16,15 @@ no browser tab clutter, no ads, no extra sign-up.
 [![Download for Windows](https://img.shields.io/badge/Download_for-Windows_x64-2563eb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/shihabx01/museprime/releases/latest)
 &nbsp;
 [![Download for Android](https://img.shields.io/badge/Download_for-Android_APK-16a34a?style=for-the-badge&logo=android&logoColor=white)](https://github.com/shihabx01/museprime/releases/latest)
+&nbsp;
+[![Download for iOS](https://img.shields.io/badge/Download_for-iOS_IPA-111827?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/shihabx01/museprime/releases/latest)
 
 <br />
 
 [![Release](https://img.shields.io/github/v/release/shihabx01/museprime?style=flat-square&color=2563eb&label=Version)](https://github.com/shihabx01/museprime/releases)
 [![Total Downloads](https://img.shields.io/github/downloads/shihabx01/museprime/total?style=flat-square&color=10b981&label=Downloads)](https://github.com/shihabx01/museprime/releases)
 [![Latest Downloads](https://img.shields.io/github/downloads/shihabx01/museprime/latest/total?style=flat-square&color=0ea5e9&label=Latest)](https://github.com/shihabx01/museprime/releases/latest)
-[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Android-0ea5e9?style=flat-square)](#%EF%B8%8F-download)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Android%20%7C%20iOS-0ea5e9?style=flat-square)](#%EF%B8%8F-download)
 [![License](https://img.shields.io/badge/License-Apache_2.0-10b981?style=flat-square)](LICENSE)
 [![Build & Release](https://github.com/shihabx01/museprime/actions/workflows/release.yml/badge.svg)](https://github.com/shihabx01/museprime/actions/workflows/release.yml)
 [![Stars](https://img.shields.io/github/stars/shihabx01/museprime?style=social)](https://github.com/shihabx01/museprime/stargazers)
@@ -72,8 +74,8 @@ no browser tab clutter, no ads, no extra sign-up.
       Assign dedicated HTTP/HTTPS/SOCKS5 proxies, custom time zones, or import cookies per account cleanly.
     </td>
     <td align="center" width="33%">
-      <h3>📱 Desktop + Android</h3>
-      Lightweight native Windows installer and signed Android APK, with Prompt Templates, Global Notebook, and encrypted LAN/WebDAV sync.
+      <h3>📱 Windows + Android + iOS</h3>
+      Lightweight native Windows installer, universal signed Android APK, and sideloadable iOS IPA, with Prompt Templates, Global Notebook, and encrypted LAN/WebDAV sync.
     </td>
   </tr>
 </table>
@@ -100,10 +102,12 @@ no browser tab clutter, no ads, no extra sign-up.
 | :--- | :--- | :--- | :--- |
 | 🪟 **Windows** | MSI / Portable ZIP / `.exe` | Windows 10 / 11 (x64) | [**Download Latest (MSI / ZIP)**](https://github.com/shihabx01/museprime/releases/latest) |
 | 🤖 **Android** | Universal Signed APK (`.apk`) | Android 7.0+ (ARM64 & ARMv7a) | [**Download Latest `.apk`**](https://github.com/shihabx01/museprime/releases/latest) |
-| 🍎 **macOS / iOS** | Source build | macOS 14+ / iOS 16+ | [Build from source](#%EF%B8%8F-building-from-source) |
+| 🍎 **iOS** | Unsigned Sideload IPA (`.ipa`) | iOS 16.0+ (arm64 iPhone) | [**Download Latest `.ipa`**](https://github.com/shihabx01/museprime/releases/latest) |
+| 💻 **macOS** | Source build | macOS 14+ | [Build from source](#%EF%B8%8F-building-from-source) |
 
 > **Windows:** Installer is not code-signed yet — if SmartScreen prompts, click **More info → Run anyway**.  
-> **Android:** Allow **Install unknown apps** when prompted, then install the signed `.apk`. Future updates install in 1 click directly inside MusePrime, F-Droid, or Obtainium!
+> **Android:** Allow **Install unknown apps** when prompted, then install the signed `.apk`. Future updates install in 1 click directly inside MusePrime, F-Droid, or Obtainium!  
+> **iOS:** Install the unsigned `.ipa` on iPhone via **SideStore**, **AltStore**, **Sideloadly**, **ESign**, or **TrollStore**.
 
 ---
 
