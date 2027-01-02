@@ -1,7 +1,39 @@
 {
-  "updatedAt": "2026-12-29",
-  "latestVersion": "v0.9.18",
+  "updatedAt": "2027-01-02",
+  "latestVersion": "v0.9.19",
   "items": [
+    {
+      "id": "v0919-downloads-and-links",
+      "title": "Fixed Claude & Muse File/Video Downloads + External Links",
+      "status": "fixed",
+      "version": "v0.9.19",
+      "note": "Fixed blob/data/synthetic-click downloads on Windows, Android, macOS, Linux, and iOS (with progress & Pictures/MusePrime saving), and external links inside Muse chat now open in your system browser.",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "v0919-android17-16kb",
+      "title": "Android 17 / Samsung A17 16KB Alignment, SDK 36/35 & v2/v3 Signing",
+      "status": "fixed",
+      "version": "v0.9.19",
+      "note": "Rebuilt universal APK with uncompressed 16KB ZIP/ELF PT_LOAD-aligned arm64-v8a libraries, stable compileSdk 36 / targetSdk 35 / minSdk 24, versionCode 9019, and APK v1+v2+v3 signing.",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "v0919-updater-pin-and-sessions",
+      "title": "Platform-Strict Updater, 5/5 latest.json, PIN Lock Window Controls & Gemini/Claude Fixes",
+      "status": "fixed",
+      "version": "v0.9.19",
+      "note": "Updater now strictly enforces platform assets with complete 5-platform latest.json; desktop PIN lock keeps header/min/max/close clickable + keyboard PIN input; Gemini cookie persistence & legacy migration; Android Chrome 136 UA floor for Claude.",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "v0919-bangla-i18n-faq-and-reset",
+      "title": "English + Bangla Switcher, 1-Tap Rename, Bilingual FAQ, Screenshot Bug Reports & Reset Data",
+      "status": "fixed",
+      "version": "v0.9.19",
+      "note": "Removed Chinese UI text, added English/Bangla switcher, 1-tap account rename button, Add Account privacy note, 4-tab bilingual Guide/FAQ, optional Bug Report screenshot upload, Android bottom safe-area fix, Windows uninstall cleanup, and in-app Reset All Data.",
+      "date": "2027-01-02"
+    },
     {
       "id": "live-prompt-skill-vault",
       "title": "Live Push Prompt & Skill Vault (Cartoon, Reels & AI Skills)",
