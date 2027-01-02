@@ -2013,7 +2013,7 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
           }
         }
         None if is_legacy => ProviderId::muse(),
-        None => return Err("新版配置账号缺少 providerId".to_string()),
+        None => return Err("Account entry is missing providerId".to_string()),
       };
       if !provider_id.is_builtin() && !valid_custom_ids.contains(provider_id.as_str()) {
         dirty = true;
@@ -2025,7 +2025,7 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| format!("账号 {}", &uuid[..8]));
+        .unwrap_or_else(|| format!("Account {}", &uuid[..8]));
       let created_at_ms = item_obj
         .get("createdAtMs")
         .or_else(|| item_obj.get("created_at_ms"))
@@ -3008,10 +3008,10 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
               dirty = true;
               if let Some(task) = task.as_mut() {
                 task.submission_unconfirmed |= raw_status == GroupReplyStatus::Streaming;
-                error.get_or_insert_with(|| "上次应用退出时未完成生成".to_string());
+                error.get_or_insert_with(|| "Generation was interrupted when the app exited".to_string());
                 GroupReplyStatus::Error
               } else if content.trim().is_empty() {
-                error.get_or_insert_with(|| "上次应用退出时未完成生成".to_string());
+                error.get_or_insert_with(|| "Generation was interrupted when the app exited".to_string());
                 GroupReplyStatus::Error
               } else {
                 GroupReplyStatus::Done
@@ -3093,7 +3093,7 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
             .filter(|s| !s.is_empty());
           let status = if status == GroupReplyStatus::WaitingApproval && pending_approval.is_none() {
             dirty = true;
-            error.get_or_insert_with(|| "上次授权请求状态不完整".to_string());
+            error.get_or_insert_with(|| "Previous approval request state was incomplete".to_string());
             GroupReplyStatus::Error
           } else {
             status
@@ -3416,14 +3416,14 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
       ) {
         dirty = true;
         if msg.content.trim().is_empty() {
-          msg.error.get_or_insert_with(|| "上次应用退出时未完成生成".to_string());
+          msg.error.get_or_insert_with(|| "Generation was interrupted when the app exited".to_string());
           msg.status = GroupReplyStatus::Error;
         } else {
           msg.status = GroupReplyStatus::Done;
         }
       } else if msg.status == GroupReplyStatus::WaitingApproval && msg.pending_approval.is_none() {
         dirty = true;
-        msg.error.get_or_insert_with(|| "上次授权请求状态不完整".to_string());
+        msg.error.get_or_insert_with(|| "Previous approval request state was incomplete".to_string());
         msg.status = GroupReplyStatus::Error;
       }
     }
@@ -3435,7 +3435,7 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
         ) {
           dirty = true;
           if msg.content.trim().is_empty() {
-            msg.error.get_or_insert_with(|| "上次应用退出时未完成生成".to_string());
+            msg.error.get_or_insert_with(|| "Generation was interrupted when the app exited".to_string());
             msg.status = GroupReplyStatus::Error;
           } else {
             msg.status = GroupReplyStatus::Done;
@@ -3504,9 +3504,9 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
 
 pub fn save_store_atomic(path: &Path, store: &AccountsStoreFile) -> Result<(), String> {
   if let Some(parent) = path.parent() {
-    fs::create_dir_all(parent).map_err(|e| format!("创建配置目录失败: {e}"))?;
+    fs::create_dir_all(parent).map_err(|e| format!("Failed to create config directory: {e}"))?;
   }
-  let bytes = serde_json::to_vec_pretty(store).map_err(|e| format!("序列化配置失败: {e}"))?;
+  let bytes = serde_json::to_vec_pretty(store).map_err(|e| format!("Failed to serialize settings: {e}"))?;
   let tmp_name = format!(
     ".accounts.json.tmp.{}",
     Uuid::new_v4().simple()
@@ -3514,29 +3514,29 @@ pub fn save_store_atomic(path: &Path, store: &AccountsStoreFile) -> Result<(), S
   let tmp_path = path.with_file_name(tmp_name);
 
   {
-    let mut file = File::create(&tmp_path).map_err(|e| format!("创建临时配置文件失败: {e}"))?;
+    let mut file = File::create(&tmp_path).map_err(|e| format!("Failed to create temporary config file: {e}"))?;
     file
       .write_all(&bytes)
-      .map_err(|e| format!("写入临时配置文件失败: {e}"))?;
+      .map_err(|e| format!("Failed to write temporary config file: {e}"))?;
     file
       .sync_all()
-      .map_err(|e| format!("同步临时配置文件失败: {e}"))?;
+      .map_err(|e| format!("Failed to sync temporary config file: {e}"))?;
   }
 
   fs::rename(&tmp_path, path).map_err(|e| {
     let _ = fs::remove_file(&tmp_path);
-    format!("原子替换 accounts.json 失败: {e}")
+    format!("Failed to replace accounts.json: {e}")
   })
 }
 
 fn read_legacy(path: &Path) -> Result<AccountsStoreFile, String> {
-  let bytes = fs::read(path).map_err(|error| format!("读取旧账号文件失败：{error}"))?;
-  let raw: Value = serde_json::from_slice(&bytes).map_err(|error| format!("旧账号文件格式错误：{error}"))?;
+  let bytes = fs::read(path).map_err(|error| format!("Failed to read legacy accounts file: {error}"))?;
+  let raw: Value = serde_json::from_slice(&bytes).map_err(|error| format!("Invalid legacy accounts file format: {error}"))?;
   drop(bytes);
   let version = raw.get("version").map_or(Some(1), Value::as_u64)
-    .ok_or_else(|| "旧账号文件版本无效".to_string())?;
+    .ok_or_else(|| "Invalid legacy accounts file version".to_string())?;
   if version > u64::from(STORE_VERSION) || !raw.get("accounts").is_some_and(Value::is_array) {
-    return Err("旧账号文件版本或账号列表无效".to_string());
+    return Err("Invalid legacy accounts file version or account list".to_string());
   }
   let uses_legacy_keys = |value: &Value| value.as_object().is_some_and(|obj| {
     obj.keys().any(|name| name.contains('_'))
@@ -3567,7 +3567,7 @@ fn validate_legacy_counts(raw: &Value, store: &AccountsStoreFile) -> Result<(), 
       return Ok(&[]);
     };
     records.as_array().filter(|items| items.len() == count).map(Vec::as_slice)
-      .ok_or_else(|| format!("旧数据 {field} 条数校验失败"))
+      .ok_or_else(|| format!("Legacy data {field} count check failed"))
   }
 
   for (field, alias, count) in [
@@ -3584,7 +3584,7 @@ fn validate_legacy_counts(raw: &Value, store: &AccountsStoreFile) -> Result<(), 
     let messages = checked(item, "messages", "messages", group.messages.len())?;
     for (entry, message) in messages.iter().zip(&group.messages) {
       if entry.get("task").is_some_and(|task| !task.is_null()) && message.task.is_none() {
-        return Err("旧数据群聊任务校验失败".to_string());
+        return Err("Legacy group chat task check failed".to_string());
       }
     }
   }
@@ -3608,7 +3608,7 @@ pub fn load_or_migrate_store(path: &Path) -> LoadedAccountsStore {
   let conflicts = detect_conflicts(&store.accounts);
   if !conflicts.is_empty() {
     store.last_committed = None;
-    startup_notice = Some("检测到账号 UUID 归属冲突，已停留在管理页等待处理".to_string());
+    startup_notice = Some("Account UUID conflict detected; waiting in manager".to_string());
   }
   LoadedAccountsStore { storage, store, conflicts, startup_notice }
 }
@@ -3732,11 +3732,11 @@ mod tests {
         {
           "accountUuid": "00000000-0000-4000-8000-000000000077",
           "activeTopicId": "t-cur",
-          "activeTopicTitle": "当前话题",
+          "activeTopicTitle": "Current topic",
           "archivedTopics": [
             {
               "id": "t-1",
-              "title": "旧话题",
+              "title": "Previous topic",
               "updatedAtMs": 1700000000000u64,
               "messages": [
                 {
@@ -3756,8 +3756,8 @@ mod tests {
         {
           "id": "p1",
           "shortcut": "tldr",
-          "title": "一句话总结",
-          "content": "请总结："
+          "title": "One-line summary",
+          "content": "Summarize:"
         }
       ],
       "settings": {

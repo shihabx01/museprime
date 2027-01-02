@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fetch-live-prompt-vault"
+description = "Enables the fetch_live_prompt_vault command without any pre-configured scope."
+commands.allow = ["fetch_live_prompt_vault"]
+
+[[permission]]
+identifier = "deny-fetch-live-prompt-vault"
+description = "Denies the fetch_live_prompt_vault command without any pre-configured scope."
+commands.deny = ["fetch_live_prompt_vault"]

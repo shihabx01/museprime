@@ -6,14 +6,14 @@ impl SessionManager {
     app: &AppHandle,
     raw_provider: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
     let next_seq = self.current_seq.fetch_add(1, Ordering::SeqCst) + 1;
 
     #[cfg(desktop)]
     let warm_restore = {
       let mut locked = self.inner.lock().await;
       let spec = resolve_provider(&provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Provider configuration not found".to_string())?;
       locked.active_group_id = None;
       locked.selected_provider_id = provider_id.clone();
       self.hide_foreground_slot(app, next_seq, &mut locked).await;
@@ -48,7 +48,7 @@ impl SessionManager {
     {
       let mut locked = self.inner.lock().await;
       let _ = resolve_provider(&provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Provider configuration not found".to_string())?;
       locked.active_group_id = None;
       locked.selected_provider_id = provider_id;
       self.hide_foreground_slot(app, next_seq, &mut locked).await;
@@ -104,11 +104,11 @@ impl SessionManager {
     proxy_via_relay: Option<bool>,
     switch_and_sync: bool,
   ) -> Result<(Option<ManagerSnapshot>, AccountKey, String, bool), String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
     let spec = resolve_provider(&provider_id)
-      .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+      .ok_or_else(|| "Provider configuration not found".to_string())?;
     if !spec.info.enabled {
-      return Err(format!("{} 当前待接入，暂不支持添加内嵌账号", spec.info.name));
+      return Err(format!("{} does not support embedded accounts yet", spec.info.name));
     }
     let trimmed = raw_alias.trim();
     let (alias, auto_alias) = if trimmed.is_empty() {
@@ -116,7 +116,7 @@ impl SessionManager {
         let fallback_name = spec.info.short_name.trim();
         (
           if fallback_name.is_empty() {
-            "自定义账号".to_string()
+            "Custom account".to_string()
           } else {
             fallback_name.to_string()
           },
@@ -159,10 +159,10 @@ impl SessionManager {
     let (parsed_cookie_specs, cookie_hint, url_opt, cookie_hosts) = {
       let hosts = spec.cookie_hosts();
       if let Some(raw_ck) = cookie_raw_opt {
-        let url = Url::parse(&spec.info.entry_url).map_err(|_| "服务入口地址无效".to_string())?;
+        let url = Url::parse(&spec.info.entry_url).map_err(|_| "Invalid provider entry URL".to_string())?;
         let default_host = url
           .host_str()
-          .ok_or_else(|| "服务入口域名无效".to_string())?
+          .ok_or_else(|| "Invalid provider entry host".to_string())?
           .to_string();
         let specs = platform::parse_imported_cookies(
           raw_ck,
@@ -180,7 +180,7 @@ impl SessionManager {
     let (created_key, profile_dir) = {
       let mut locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
-        return Err("请先处理 UUID 归属冲突后再新增账号".to_string());
+        return Err("Resolve UUID conflict before adding a new account".to_string());
       }
 
       let uuid = loop {
@@ -202,7 +202,7 @@ impl SessionManager {
 
       if let Some(ref pid) = clean_pool_id {
         if !locked.store.proxy_pools.iter().any(|p| &p.id == pid) {
-          return Err("所选代理池不存在".to_string());
+          return Err("Selected proxy pool does not exist".to_string());
         }
       }
 
@@ -341,7 +341,7 @@ impl SessionManager {
         let _ = self.switch_account_internal(app, created_key.clone(), false).await?;
         let snap = {
           let mut locked = self.inner.lock().await;
-          locked.notice = Some("已通过 Cookie 添加一个账号".to_string());
+          locked.notice = Some("Added an account via cookies".to_string());
           Self::snapshot_from_locked(&locked)
         };
         self.emit_snapshot(app, &snap);
@@ -380,9 +380,9 @@ impl SessionManager {
     proxy_pool_node_id: Option<&str>,
     proxy_via_relay: Option<bool>,
   ) -> Result<ProxyTestResult, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
     let entry_url = resolve_provider(&provider_id)
-      .ok_or_else(|| "未找到对应的服务配置".to_string())?
+      .ok_or_else(|| "Provider configuration not found".to_string())?
       .info
       .entry_url;
 
@@ -436,14 +436,14 @@ impl SessionManager {
             .proxy_pools
             .iter()
             .find(|p| p.id == pool_id)
-            .ok_or_else(|| "所选代理池不存在".to_string())?;
+            .ok_or_else(|| "Selected proxy pool does not exist".to_string())?;
           if let Some(pref_id) = clean_pref_node_id {
             if let Some(reason) = crate::singbox_sidecar::get_skipped_pool_node_reason(pool_id, pref_id) {
-              return Err(format!("所选节点未通过 sing-box 校验：{reason}"));
+              return Err(format!("Selected node failed sing-box validation: {reason}"));
             }
             if let Some(sub_node) = pool.subscription_nodes.iter().find(|n| n.id == pref_id) {
               if !sub_node.enabled {
-                return Err("所选节点当前未启用，请先在代理池中勾选并保存".to_string());
+                return Err("Selected node is disabled; enable and save it in the proxy pool first".to_string());
               }
               PoolProbeResolution::TempSubNode {
                 pool_name: pool.name.clone(),
@@ -452,12 +452,12 @@ impl SessionManager {
                 enable_ipv6: locked.store.settings.relay_proxy.enable_ipv6,
               }
             } else {
-              return Err("所选指定节点不在当前代理池中，请重新选择或保存代理池".to_string());
+              return Err("Selected node is not in the current proxy pool; re-select or save the pool".to_string());
             }
           } else if pool.subscription_nodes.iter().any(|n| n.enabled) {
             PoolProbeResolution::NeedsRuntimeSync
           } else {
-            return Err("所选代理池内没有可用节点（如已勾选订阅节点请先保存代理池）".to_string());
+            return Err("No usable nodes in the selected proxy pool (save the pool after selecting subscription nodes)".to_string());
           }
         }
       };
@@ -470,7 +470,7 @@ impl SessionManager {
           bypass_tun,
           enable_ipv6,
         } => {
-          let route_tag = format!("池「{}」· {} (固定)", pool_name, node.name);
+          let route_tag = format!("Pool {} · {} (pinned)", pool_name, node.name);
           return crate::singbox_sidecar::probe_subscription_node_temp(
             app,
             &node,
@@ -485,7 +485,7 @@ impl SessionManager {
           self.sync_singbox_runtime(app).await?;
           let locked = self.inner.lock().await;
           let Some(item) = resolve_candidate(&locked.store)? else {
-            return Err("所选代理池内没有可用节点（如已勾选订阅节点请先保存代理池）".to_string());
+            return Err("No usable nodes in the selected proxy pool (save the pool after selecting subscription nodes)".to_string());
           };
           Some(item)
         }
@@ -496,10 +496,10 @@ impl SessionManager {
 
     if let Some((pool_name, node_name, pinned, candidate_url)) = pool_probe {
       let route_tag = format!(
-        "池「{}」· {} ({})",
+        "Pool {} · {} ({})",
         pool_name,
         node_name,
-        if pinned { "固定" } else { "自动" }
+        if pinned { "pinned" } else { "auto" }
       );
       let proxy_str = candidate_url.to_string();
       let (res, exit_info) = tokio::join!(
@@ -515,7 +515,7 @@ impl SessionManager {
           .unwrap_or_default();
         result.exit_ip = Some(ip.clone());
         result.exit_location = loc;
-        result.message = format!("{route_tag} · {} · 出口 {ip}{loc_part}", result.message);
+        result.message = format!("{route_tag} · {} · Exit {ip}{loc_part}", result.message);
       } else {
         result.message = format!("{route_tag} · {}", result.message);
       }
@@ -559,7 +559,7 @@ impl SessionManager {
         )
       };
       let relay_spec =
-        relay_spec.ok_or_else(|| "请先在「代理池」中启用并配置全局前置线路代理".to_string())?;
+        relay_spec.ok_or_else(|| "Enable and configure a global relay proxy in Proxy Pools first".to_string())?;
       return crate::singbox_sidecar::probe_chained_proxy_temp(
         app,
         &relay_spec,
@@ -582,7 +582,7 @@ impl SessionManager {
         .unwrap_or_default();
       result.exit_ip = Some(ip.clone());
       result.exit_location = loc;
-      result.message = format!("{} · 出口 {ip}{loc_part}", result.message);
+      result.message = format!("{} · Exit {ip}{loc_part}", result.message);
     }
     Ok(result)
   }
@@ -600,28 +600,28 @@ impl SessionManager {
     raw_proxy_pool_node_id: Option<&str>,
     proxy_via_relay: Option<bool>,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let alias = raw_alias.trim();
     if alias.is_empty()
       && raw_timezone.is_none()
       && raw_proxy_pool_id.is_none()
       && (raw_proxy_url.is_none() || !platform::SUPPORTS_ACCOUNT_PROXY)
     {
-      return Err("账号别名不能为空".to_string());
+      return Err("Account name cannot be empty".to_string());
     }
     let proxy_update = raw_proxy_url.map(platform::parse_account_proxy).transpose()?;
     let timezone_update = raw_timezone.map(platform::parse_account_timezone).transpose()?;
 
     let mut locked = self.inner.lock().await;
     let spec = resolve_provider(&provider_id)
-      .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+      .ok_or_else(|| "Provider configuration not found".to_string())?;
     let index = locked
       .store
       .accounts
       .iter()
       .position(|a| a.provider_id == provider_id && a.uuid == uuid)
-      .ok_or_else(|| "未找到匹配的账号记录".to_string())?;
+      .ok_or_else(|| "Matching account record not found".to_string())?;
     let mut updated = locked.store.accounts[index].clone();
     if !alias.is_empty() {
       updated.alias = alias.to_string();
@@ -638,7 +638,7 @@ impl SessionManager {
         }
       } else {
         if !locked.store.proxy_pools.iter().any(|p| p.id == clean_pid) {
-          return Err("所选代理池不存在".to_string());
+          return Err("Selected proxy pool does not exist".to_string());
         }
         updated.proxy_pool_id = Some(clean_pid.to_string());
         updated.proxy_url = None;
@@ -683,7 +683,7 @@ impl SessionManager {
       || updated.proxy_pool_node_id != locked.store.accounts[index].proxy_pool_node_id;
     let timezone_changed = updated.timezone != locked.store.accounts[index].timezone;
     if (proxy_changed || timezone_changed) && !locked.conflicts.is_empty() {
-      return Err("请先处理 UUID 归属冲突后再修改代理或时区".to_string());
+      return Err("Resolve UUID conflict before changing proxy or timezone".to_string());
     }
     if updated == locked.store.accounts[index] {
       return Ok(Self::snapshot_from_locked(&locked));
@@ -770,7 +770,7 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let name = raw_name.trim();
     if name.is_empty() {
-      return Err("代理池名称不能为空".to_string());
+      return Err("Proxy pool name cannot be empty".to_string());
     }
     let has_nonempty_manual = raw_proxies
       .iter()
@@ -778,7 +778,7 @@ impl SessionManager {
     let sub_nodes = subscription_nodes.unwrap_or_default();
     let has_active_sub = sub_nodes.iter().any(|n| n.enabled);
     if !has_nonempty_manual && !has_active_sub {
-      return Err("请至少输入一条有效代理地址，或拉取并勾选至少 1 个订阅节点".to_string());
+      return Err("Enter at least one valid proxy URL or select at least 1 subscription node".to_string());
     }
     let proxies = if has_nonempty_manual {
       Self::expand_proxy_pool_entries(raw_proxies)?
@@ -1023,8 +1023,8 @@ impl SessionManager {
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id =
-      ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+      ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let next_nonce: String = Uuid::new_v4().simple().to_string().chars().take(10).collect();
 
     let mut locked = self.inner.lock().await;
@@ -1033,7 +1033,7 @@ impl SessionManager {
       .accounts
       .iter()
       .position(|a| a.provider_id == provider_id && a.uuid == uuid)
-      .ok_or_else(|| "未找到匹配的账号记录".to_string())?;
+      .ok_or_else(|| "Matching account record not found".to_string())?;
 
     let old_effective = Self::resolve_account_effective_proxy(&locked.store, &locked.store.accounts[index])
       .ok()
@@ -1053,7 +1053,7 @@ impl SessionManager {
       crate::protocol_client::evict_protocol_http_client(Some(&new_eff));
     }
 
-    let notice_text = format!("已为「{alias}」刷新代理会话 IP");
+    let notice_text = format!("Rotated proxy session IP for {alias}");
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -1167,21 +1167,21 @@ impl SessionManager {
     };
     let clean_manual_url = if let Some(raw) = manual_url.map(str::trim).filter(|s| !s.is_empty()) {
       let parsed = platform::parse_account_proxy(raw)?
-        .ok_or_else(|| "前置线路代理地址无效".to_string())?;
+        .ok_or_else(|| "Invalid relay proxy URL".to_string())?;
       Some(platform::format_account_proxy(&parsed))
     } else {
       None
     };
 
     if enabled && clean_pool_id.is_none() && clean_manual_url.is_none() {
-      return Err("启用前置线路中转时，请选择代理池节点或填写有效代理地址".to_string());
+      return Err("Select a proxy pool node or enter a valid proxy URL to enable relay proxy".to_string());
     }
 
     let snap = {
       let mut locked = self.inner.lock().await;
       if let Some(ref pid) = clean_pool_id {
         if !locked.store.proxy_pools.iter().any(|p| &p.id == pid) {
-          return Err("所选前置代理池不存在".to_string());
+          return Err("Selected relay proxy pool does not exist".to_string());
         }
       }
       let next_bypass = bypass_tun.unwrap_or(locked.store.settings.relay_proxy.bypass_tun);
@@ -1198,7 +1198,7 @@ impl SessionManager {
         && crate::singbox_sidecar::resolve_relay_outbound(&next_cfg, &locked.store.proxy_pools)
           .is_none()
       {
-        return Err("所选前置线路节点无效或当前代理池暂无可用节点".to_string());
+        return Err("Selected relay node is invalid or no nodes are available".to_string());
       }
       let prev = locked.store.settings.relay_proxy.clone();
       locked.store.settings.relay_proxy = next_cfg;
@@ -1227,9 +1227,9 @@ impl SessionManager {
         }
       }
       locked.notice = Some(if enabled {
-        "已保存并启用全局前置线路中转代理".to_string()
+        "Saved and enabled global relay proxy".to_string()
       } else {
-        "已关闭全局前置线路中转代理".to_string()
+        "Disabled global relay proxy".to_string()
       });
       Self::snapshot_from_locked(&locked)
     };
@@ -1255,7 +1255,7 @@ impl SessionManager {
     let sub_nodes = subscription_nodes.unwrap_or_default();
     let has_active_sub = sub_nodes.iter().any(|n| n.enabled);
     if !has_nonempty_manual && !has_active_sub {
-      return Err("请至少输入一条有效代理地址或勾选至少 1 个订阅节点".to_string());
+      return Err("Enter at least one valid proxy URL or select at least 1 subscription node".to_string());
     }
     let effective_ipv6 = if let Some(v) = enable_ipv6 {
       v
@@ -1270,7 +1270,7 @@ impl SessionManager {
       Vec::new()
     };
     let provider_id =
-      ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+      ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
     let pid_str = provider_id.as_str().to_string();
     let sem = Arc::new(tokio::sync::Semaphore::new(12));
     let mut tasks = Vec::with_capacity(proxies.len());
@@ -1339,9 +1339,9 @@ impl SessionManager {
     raw_provider: &str,
   ) -> Result<Vec<AccountProxyHealthResult>, String> {
     let provider_id =
-      ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+      ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
     let spec = resolve_provider(&provider_id)
-      .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+      .ok_or_else(|| "Provider configuration not found".to_string())?;
     let entry_url = spec.info.entry_url;
 
     let (accounts, pools, relay_enabled) = {
@@ -1459,7 +1459,7 @@ impl SessionManager {
               .as_deref()
               .and_then(|k| result_map.get(k))
               .cloned()
-              .unwrap_or((false, None, "绑定的代理池或指定节点不可用".to_string()));
+              .unwrap_or((false, None, "Bound proxy pool or node is unavailable".to_string()));
             out.push(AccountProxyHealthResult {
               provider_id: acc.provider_id,
               uuid: acc.uuid,
@@ -1467,7 +1467,7 @@ impl SessionManager {
               ok,
               latency_ms,
               message,
-              route_label: matched_name.map(|name| format!("{} · {} (固定)", pool.name, name)),
+              route_label: matched_name.map(|name| format!("{} · {} (pinned)", pool.name, name)),
             });
             continue;
           }
@@ -1539,7 +1539,7 @@ impl SessionManager {
               "{} · {} ({})",
               pool.name,
               ordered_names[idx],
-              if pinned { "固定" } else { "自动" }
+              if pinned { "pinned" } else { "auto" }
             ))
           };
           let ok = ok_count > 0;
@@ -1549,7 +1549,7 @@ impl SessionManager {
             .unwrap_or_default();
           let message = if ok {
             format!(
-              "{route_prefix}代理池「{}」可用 ({}/{} 节点 · {}ms)",
+              "{route_prefix}Proxy pool {} ready ({}/{} nodes · {}ms)",
               pool.name,
               ok_count,
               total_nodes,
@@ -1557,9 +1557,9 @@ impl SessionManager {
             )
           } else {
             format!(
-              "{route_prefix}代理池「{}」全部节点不可用：{}",
+              "{route_prefix}Proxy pool {} unavailable: {}",
               pool.name,
-              first_err.unwrap_or_else(|| "连接失败".to_string())
+              first_err.unwrap_or_else(|| "Connection failed".to_string())
             )
           };
           out.push(AccountProxyHealthResult {
@@ -1579,7 +1579,7 @@ impl SessionManager {
           let (ok, latency_ms, message) = result_map
             .get(chained.as_str())
             .cloned()
-            .unwrap_or((false, None, "中转链式代理未检测到状态".to_string()));
+            .unwrap_or((false, None, "Relay proxy status unavailable".to_string()));
           out.push(AccountProxyHealthResult {
             provider_id: acc.provider_id,
             uuid: acc.uuid,
@@ -1587,7 +1587,7 @@ impl SessionManager {
             ok,
             latency_ms,
             message,
-            route_label: Some("中转 → 落地代理".to_string()),
+            route_label: Some("Relay → Exit proxy".to_string()),
           });
           continue;
         }
@@ -1635,8 +1635,8 @@ impl SessionManager {
     raw_provider: &str,
     raw_uuid: &str,
   ) -> Result<(), String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid,
@@ -1653,11 +1653,11 @@ impl SessionManager {
       return Err("账号归属核对失败，未找到可用的账号".to_string());
     }
     let spec = resolve_provider(&provider_id)
-      .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+      .ok_or_else(|| "Provider configuration not found".to_string())?;
     if !spec.info.enabled {
       return Err("该服务尚未开放应用内嵌".to_string());
     }
-    let url = Url::parse(&spec.info.entry_url).map_err(|_| "服务入口地址无效".to_string())?;
+    let url = Url::parse(&spec.info.entry_url).map_err(|_| "Invalid provider entry URL".to_string())?;
 
     #[cfg(target_os = "macos")]
     {
@@ -2099,8 +2099,8 @@ impl SessionManager {
     raw_uuid: &str,
     raw_cookies: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -2121,14 +2121,14 @@ impl SessionManager {
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
         .ok_or_else(|| "未找到对应的账号记录".to_string())?;
       let spec = resolve_provider(&provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Provider configuration not found".to_string())?;
       if !spec.info.enabled {
         return Err("该服务尚未开放应用内嵌".to_string());
       }
-      let url = Url::parse(&spec.info.entry_url).map_err(|_| "服务入口地址无效".to_string())?;
+      let url = Url::parse(&spec.info.entry_url).map_err(|_| "Invalid provider entry URL".to_string())?;
       let default_host = url
         .host_str()
-        .ok_or_else(|| "服务入口域名无效".to_string())?
+        .ok_or_else(|| "Invalid provider entry host".to_string())?
         .to_string();
       let effective_proxy_raw = Self::resolve_account_effective_proxy(&locked.store, account)
         .ok()
@@ -2320,8 +2320,8 @@ impl SessionManager {
     raw_provider: &str,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -2465,7 +2465,7 @@ impl SessionManager {
     raw_provider: &str,
     ordered_uuids: Vec<String>,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
     let mut locked = self.inner.lock().await;
     if !locked.conflicts.is_empty() {
       return Err("存在 UUID 归属冲突，请先处理冲突后再调整顺序".to_string());
@@ -2491,7 +2491,7 @@ impl SessionManager {
     let mut seen = HashSet::with_capacity(ordered_uuids.len());
     let mut reordered = Vec::with_capacity(ordered_uuids.len());
     for raw_uuid in ordered_uuids {
-      let uuid = normalize_uuid(&raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+      let uuid = normalize_uuid(&raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
       if !seen.insert(uuid.clone()) {
         return Err("存在重复的账号排序项".to_string());
       }
@@ -2539,7 +2539,7 @@ impl SessionManager {
     for raw_id in ordered_provider_ids {
       let id = raw_id.trim().to_ascii_lowercase();
       if id.is_empty() || !valid_set.contains(id.as_str()) {
-        return Err("无效的服务标识".to_string());
+        return Err("Invalid provider ID".to_string());
       }
       if !seen.insert(id.clone()) {
         return Err("存在重复的服务排序项".to_string());

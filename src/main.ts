@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { escapeHtml, getLanguage, setLanguage, t, tBackend, tHtml } from "./i18n";
+import { escapeHtml, getLanguage, setLanguage, t, tBackend, tHtml, tr } from "./i18n";
 
 function localizeProviderName(prov: Pick<ProviderInfo, "name"> | null | undefined): string {
   const raw = prov?.name ?? "";
@@ -86,6 +86,8 @@ import {
 } from "./prime_pro";
 initPrimeHubState();
 initPrimeProState();
+let confirmResetAllStep = false;
+let resettingAllData = false;
 import {
   attachLiquidLens,
   animateModalMorphClose,
@@ -335,13 +337,13 @@ type AccountDraft = {
 };
 
 const TIMEZONE_PRESETS: Array<{ label: string; value: string }> = [
-  { label: "跟随系统", value: "" },
-  { label: "纽约", value: "America/New_York" },
-  { label: "洛杉矶", value: "America/Los_Angeles" },
-  { label: "伦敦", value: "Europe/London" },
-  { label: "东京", value: "Asia/Tokyo" },
-  { label: "新加坡", value: "Asia/Singapore" },
-  { label: "上海", value: "Asia/Shanghai" },
+  { label: "System Default", value: "" },
+  { label: "New York", value: "America/New_York" },
+  { label: "Los Angeles", value: "America/Los_Angeles" },
+  { label: "London", value: "Europe/London" },
+  { label: "Tokyo", value: "Asia/Tokyo" },
+  { label: "Singapore", value: "Asia/Singapore" },
+  { label: "Shanghai", value: "Asia/Shanghai" },
   { label: "UTC", value: "UTC" },
 ];
 
@@ -910,7 +912,7 @@ async function extractPdfTextFromBytes(bytes: Uint8Array): Promise<string> {
             .replace(/\s+/g, " ")
             .trim();
           if (line) {
-            const part = `--- 第 ${pageNum} 页 ---\n${line}`;
+            const part = `--- Page ${pageNum} ---\n${line}`;
             chunks.push(part);
             totalLen += part.length;
             if (totalLen >= 50_000) break;
@@ -920,7 +922,7 @@ async function extractPdfTextFromBytes(bytes: Uint8Array): Promise<string> {
         }
       }
       if (pdf.numPages > maxPages && chunks.length > 0) {
-        chunks.push(`...（PDF 共 ${pdf.numPages} 页，已提取前 ${maxPages} 页）`);
+        chunks.push(`... (PDF has ${pdf.numPages} pages; extracted first ${maxPages} pages)`);
       }
       return chunks.join("\n\n").slice(0, 50_000);
     } finally {
@@ -1911,19 +1913,19 @@ function isUnsupportedProviderId(
 
 const GROUP_SKILL_PRESETS: Array<Omit<GroupSharedSkill, "id" | "enabled">> = [
   {
-    name: "极致简洁中文",
-    description: "约束各成员直接给结论和关键点，禁止寒暄和铺垫。",
-    content: "统一使用简体中文回复；直接给结论、关键依据和可执行方案，禁止客套和冗余铺垫。",
+    name: "Ultra-concise replies",
+    description: "Lead directly with conclusions and key points without filler.",
+    content: "Reply concisely; lead directly with the conclusion, key reasons, and actionable steps.",
   },
   {
-    name: "架构与风险评审",
-    description: "从稳定性、边界情况、安全性和性能四个维度输出意见。",
-    content: "分析技术方案时优先检查边界情况、并发竞争、权限安全与资源占用，明确指出取舍与潜在风险。",
+    name: "Architecture & Risk Review",
+    description: "Review stability, edge cases, security, and performance.",
+    content: "When reviewing technical plans, check edge cases, concurrency, security, and resource usage first.",
   },
   {
-    name: "交叉事实核查",
-    description: "要求先指出前序发言或前提中的漏洞，再补充新结论。",
-    content: "若共享上下文或前序成员发言存在矛盾、假设漏洞或遗漏，请先指出修正，再给出补充判断。",
+    name: "Cross Fact-Check",
+    description: "Flag flaws in prior assumptions before adding conclusions.",
+    content: "If shared context or earlier messages contain contradictions or gaps, point them out first before answering.",
   },
 ];
 
@@ -1940,8 +1942,8 @@ const BRAIN_MODEL_PRESETS: Array<{
 }> = [
   {
     presetId: "magpie",
-    label: "Magpie 本地",
-    name: "内置大脑",
+    label: "Magpie Local",
+    name: "Built-in Brain",
     baseUrl: "http://127.0.0.1:3425/v1",
     model: "claude-sonnet-4",
     supportsVision: true,
@@ -1949,7 +1951,7 @@ const BRAIN_MODEL_PRESETS: Array<{
   {
     presetId: "openai",
     label: "OpenAI",
-    name: "内置大脑",
+    name: "Built-in Brain",
     baseUrl: "https://api.openai.com/v1",
     model: "gpt-4o",
     supportsVision: true,
@@ -1957,15 +1959,15 @@ const BRAIN_MODEL_PRESETS: Array<{
   {
     presetId: "openrouter",
     label: "OpenRouter",
-    name: "内置大脑",
+    name: "Built-in Brain",
     baseUrl: "https://openrouter.ai/api/v1",
     model: "anthropic/claude-sonnet-4",
     supportsVision: true,
   },
   {
     presetId: "gemini",
-    label: "Gemini 兼容",
-    name: "内置大脑",
+    label: "Gemini Compatible",
+    name: "Built-in Brain",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     model: "gemini-2.5-pro",
     supportsVision: true,
@@ -1973,15 +1975,15 @@ const BRAIN_MODEL_PRESETS: Array<{
   {
     presetId: "deepseek",
     label: "DeepSeek",
-    name: "内置大脑",
+    name: "Built-in Brain",
     baseUrl: "https://api.deepseek.com/v1",
     model: "deepseek-chat",
     supportsVision: false,
   },
   {
     presetId: "ollama",
-    label: "Ollama 本地",
-    name: "内置大脑",
+    label: "Ollama Local",
+    name: "Built-in Brain",
     baseUrl: "http://127.0.0.1:11434/v1",
     model: "qwen2.5vl:7b",
     supportsVision: true,
@@ -2034,7 +2036,7 @@ const EXTERNAL_AGENT_PRESETS: Array<{
   },
   {
     presetId: "gemini",
-    label: "Gemini 兼容",
+    label: "Gemini Compatible",
     kind: "openai_api",
     name: "Gemini-2.5-Pro",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -2045,7 +2047,7 @@ const EXTERNAL_AGENT_PRESETS: Array<{
   },
   {
     presetId: "ollama",
-    label: "Ollama 本地",
+    label: "Ollama Local",
     kind: "openai_api",
     name: "Ollama-Qwen",
     baseUrl: "http://127.0.0.1:11434/v1",
@@ -2400,13 +2402,13 @@ applyTheme();
 
 const APPEARANCE_STORAGE_KEY = "maam_appearance_v1";
 const ACCENT_PRESETS: Array<{ label: string; color: string }> = [
-  { label: "紫罗兰", color: "#6d28d9" },
-  { label: "科技蓝", color: "#2563eb" },
-  { label: "青碧", color: "#0891b2" },
-  { label: "翠绿", color: "#10b981" },
-  { label: "暖橙", color: "#f97316" },
-  { label: "霓虹粉", color: "#ec4899" },
-  { label: "极简灰", color: "#64748b" },
+  { label: "Violet", color: "#6d28d9" },
+  { label: "Tech Blue", color: "#2563eb" },
+  { label: "Teal", color: "#0891b2" },
+  { label: "Emerald", color: "#10b981" },
+  { label: "Warm Orange", color: "#f97316" },
+  { label: "Neon Pink", color: "#ec4899" },
+  { label: "Minimal Gray", color: "#64748b" },
 ];
 
 const DEFAULT_APPEARANCE: AppearanceConfig = {
@@ -2658,10 +2660,10 @@ const DESKTOP_LIST_MAX_W = 400;
 const DESKTOP_LIST_COLLAPSE_THRESHOLD = 130;
 
 const REPLY_SOUND_PRESETS = [
-  { id: "crystal", label: "清脆琉璃", src: "/sounds/crystal.mp3" },
-  { id: "pop", label: "轻快气泡", src: "/sounds/pop.mp3" },
-  { id: "marimba", label: "温暖木琴", src: "/sounds/marimba.mp3" },
-  { id: "piano", label: "柔和钢琴", src: "/sounds/piano.mp3" },
+  { id: "crystal", label: "Crystal", src: "/sounds/crystal.mp3" },
+  { id: "pop", label: "Pop", src: "/sounds/pop.mp3" },
+  { id: "marimba", label: "Marimba", src: "/sounds/marimba.mp3" },
+  { id: "piano", label: "Soft Piano", src: "/sounds/piano.mp3" },
 ] as const;
 
 function resolveReplySoundPreset(id?: string | null) {
@@ -4305,8 +4307,8 @@ async function openSpecialThanksModal(force = false): Promise<void> {
         loading: false,
         data: {
           title: "Special Thanks",
-          subtitle: "感谢每一赞赏与支持「叠号」的朋友",
-          footerTip: "排名不分先后，名单持续更新中；头像与昵称从远端配置实时同步。",
+          subtitle: "Thank you to everyone who supports MusePrime",
+          footerTip: "Listed in no particular order; updated continuously.",
           updatedAt: null,
           qq: [],
           wechat: [],
@@ -8327,7 +8329,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                 : `
               <div class="modal-hint">${tHtml("默认仅通过本地局域网点对点直连（3 分钟或最多 3 次拉取后自动关闭）。")}</div>
               <div class="sync-inline-row">
-                <input id="sync-lan-share-pass" class="modal-input" maxlength="64" placeholder="${tHtml("同步口令（留空自动生成 6 数字 PIN）")}" value="${escapeHtml(modal.lanSharePassDraft)}" autocomplete="off" spellcheck="false" ${busyAny ? "disabled" : ""} />
+                <input id="sync-lan-share-pass" class="modal-input" maxlength="64" placeholder="${tHtml("同步口令（留空自动生成 6 位数字 PIN）")}" value="${escapeHtml(modal.lanSharePassDraft)}" autocomplete="off" spellcheck="false" ${busyAny ? "disabled" : ""} />
                 <button id="sync-lan-start-btn" class="btn primary" type="button" ${busyAny ? "disabled" : ""}>${modal.lanShareBusy ? t("开启中...") : shareInfo && !isRelayActive ? t("重新开启") : t("开启共享")}</button>
               </div>
             `
@@ -8494,7 +8496,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
               <span>${tHtml("后台自动备份包含全量配置（Cookie + 内置大脑 + MCP + 网关 / IM + 代理池）")}</span>
             </label>
             <div class="sync-inline-row">
-              <input id="sync-webdav-sync-pass" class="modal-input" type="password" maxlength="128" placeholder="${tHtml("设置端到端加密口令（至少 4 ，本机加密不传服务端）")}" value="${escapeHtml(modal.webdavSyncPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
+              <input id="sync-webdav-sync-pass" class="modal-input" type="password" maxlength="128" placeholder="${tHtml("设置端到端加密口令（至少 4 位，本机加密不传服务端）")}" value="${escapeHtml(modal.webdavSyncPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
               <button id="sync-webdav-auto-save-btn" class="btn primary" type="button" ${busyAny ? "disabled" : ""}>${modal.webdavAutoSaving ? t("保存中...") : syncActive ? t("保存设置") : t("开启官方同步")}</button>
             </div>
           </div>
@@ -8585,7 +8587,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
               <span>${tHtml("后台自动备份包含全量配置（Cookie + 内置大脑 + MCP + 网关 / IM + 代理池）")}</span>
             </label>
             <div class="sync-inline-row">
-              <input id="sync-webdav-sync-pass" class="modal-input" type="password" maxlength="128" placeholder="${tHtml("端到端加密口令（至少 4 ，本机加密不传服务端）")}" value="${escapeHtml(modal.webdavSyncPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
+              <input id="sync-webdav-sync-pass" class="modal-input" type="password" maxlength="128" placeholder="${tHtml("端到端加密口令（至少 4 位，本机加密不传服务端）")}" value="${escapeHtml(modal.webdavSyncPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
               <button id="sync-webdav-auto-save-btn" class="btn primary" type="button" ${busyAny ? "disabled" : ""}>${modal.webdavAutoSaving ? t("保存中...") : t("保存设置")}</button>
             </div>
           </div>
@@ -8603,15 +8605,15 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                 <button class="cloud-provider-tab ${modal.selfHostedAuthMode === "register" ? "active" : ""}" data-sh-auth-mode="register" type="button" ${busyAny ? "disabled" : ""}>${tHtml("注册新账号")}</button>
               </div>
               <div class="sync-inline-row">
-                <input id="sync-webdav-user" class="modal-input" maxlength="64" placeholder="${tHtml("同步用户名（3~64 ）")}" value="${escapeHtml(modal.webdavUserDraft)}" autocomplete="off" spellcheck="false" ${busyAny ? "disabled" : ""} />
-                <input id="sync-sh-pass" class="modal-input" type="password" maxlength="256" placeholder="${tHtml("账号登录密码（至少 6 ）")}" value="${escapeHtml(modal.selfHostedPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
+                <input id="sync-webdav-user" class="modal-input" maxlength="64" placeholder="${tHtml("同步用户名（3~64 位）")}" value="${escapeHtml(modal.webdavUserDraft)}" autocomplete="off" spellcheck="false" ${busyAny ? "disabled" : ""} />
+                <input id="sync-sh-pass" class="modal-input" type="password" maxlength="256" placeholder="${tHtml("账号登录密码（至少 6 位）")}" value="${escapeHtml(modal.selfHostedPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
               </div>
               ${
                 modal.selfHostedAuthMode === "register"
                   ? `<input id="sync-sh-invite" class="modal-input" maxlength="128" placeholder="${tHtml("注册邀请码（若服务端未设置 INVITE_CODE 可留空）")}" value="${escapeHtml(modal.selfHostedInviteDraft)}" autocomplete="off" spellcheck="false" ${busyAny ? "disabled" : ""} />`
                   : ""
               }
-              <input id="sync-sh-e2ee-pass" class="modal-input" type="password" maxlength="128" placeholder="${tHtml("端到端加密口令（至少 4 ，本机加密不传服务端）")}" value="${escapeHtml(modal.webdavSyncPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
+              <input id="sync-sh-e2ee-pass" class="modal-input" type="password" maxlength="128" placeholder="${tHtml("端到端加密口令（至少 4 位，本机加密不传服务端）")}" value="${escapeHtml(modal.webdavSyncPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
               <div class="sync-ops-row">
                 <button id="sync-sh-submit-btn" class="btn primary" type="button" ${busyAny ? "disabled" : ""}>${modal.selfHostedAuthBusy ? t("连接中...") : modal.selfHostedAuthMode === "register" ? t("注册并连接同步") : t("登录并连接同步")}</button>
               </div>
@@ -8639,7 +8641,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           </div>
           <div class="sync-section">
             <div class="sync-section-title">${tHtml("端到端加密上传与合并")}</div>
-            <input id="sync-webdav-sync-pass" class="modal-input" type="password" maxlength="128" placeholder="${tHtml("设置/输入端到端加密口令（至少 4 ，两端需一致）")}" value="${escapeHtml(modal.webdavSyncPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
+            <input id="sync-webdav-sync-pass" class="modal-input" type="password" maxlength="128" placeholder="${tHtml("设置/输入端到端加密口令（至少 4 位，两端需一致）")}" value="${escapeHtml(modal.webdavSyncPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
             <div class="sync-ops-row">
               <button id="sync-webdav-push-btn" class="btn primary" type="button" ${busyAny ? "disabled" : ""}>${modal.webdavPushBusy ? t("加密上传中...") : t("加密上传到云端")}</button>
               <button id="sync-webdav-pull-btn" class="btn" type="button" ${busyAny ? "disabled" : ""}>${modal.webdavPullBusy ? t("拉取解密中...") : t("从云端拉取并合并")}</button>
@@ -8700,7 +8702,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             <div class="sync-section-title">${tHtml("导出加密备份（.maam）")}</div>
             <div class="modal-hint">${tHtml("AES-256-GCM 端到端加密包含所有账号、时区、群聊与 Cookie 登录态（代理配置按上方开关决定）。")}</div>
             <div class="sync-inline-row">
-              <input id="sync-file-export-pass" class="modal-input" type="password" maxlength="128" placeholder="${tHtml("设置加密口令（至少 4 ）")}" value="${escapeHtml(modal.fileExportPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
+              <input id="sync-file-export-pass" class="modal-input" type="password" maxlength="128" placeholder="${tHtml("设置加密口令（至少 4 位）")}" value="${escapeHtml(modal.fileExportPassDraft)}" autocomplete="off" ${busyAny ? "disabled" : ""} />
               <button id="sync-file-export-btn" class="btn primary" type="button" ${busyAny ? "disabled" : ""}>${modal.fileExportBusy ? t("导出中...") : t("导出备份")}</button>
             </div>
             ${
@@ -8708,7 +8710,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                 ? `
               <div class="modal-hint">${tHtml("已加密 {0} 个账号（{1} 个含 Cookie）。{2}", exportRes.accountCount, exportRes.cookieAccountCount, exportRes.savedPath ? `<br/>${tHtml("已保存：")}<code>${escapeHtml(exportRes.savedPath)}</code>` : "")}</div>
               <div class="sync-ops-row">
-                ${exportRes.downloadId != null ? `<button id="sync-file-reveal-btn" class="mini-btn" type="button">${tHtml("打开文件置")}</button>` : ""}
+                ${exportRes.downloadId != null ? `<button id="sync-file-reveal-btn" class="mini-btn" type="button">${tHtml("打开文件位置")}</button>` : ""}
                 ${!exportRes.savedPath ? `<button id="sync-file-download-btn" class="mini-btn" type="button">${tHtml("保存 .maam 文件")}</button>` : ""}
                 <button id="sync-file-copy-btn" class="mini-btn" type="button">${tHtml("复制密文")}</button>
               </div>
@@ -8820,8 +8822,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <label class="setting-row" for="modal-language-select">
         <span class="setting-label">${tHtml("界面语言")}</span>
         <select id="modal-language-select" class="modal-input setting-select">
-          <option value="zh-CN" lang="zh-CN" ${getLanguage() === "zh-CN" ? "selected" : ""}>简体中文</option>
           <option value="en" lang="en" ${getLanguage() === "en" ? "selected" : ""}>English</option>
+          <option value="bn" lang="bn" ${getLanguage() === "bn" ? "selected" : ""}>বাংলা (Bangla)</option>
         </select>
       </label>
       <div class="appearance-section">
@@ -8854,8 +8856,9 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <label class="setting-row" for="modal-translation-lang">
           <span class="setting-label">${tHtml("接收消息默认译为")}</span>
           <select id="modal-translation-lang" class="modal-input setting-select" ${saving ? "disabled" : ""}>
-            <option value="zh-CN" ${modal.translationTargetLang === "zh-CN" ? "selected" : ""}>简体中文 (zh-CN)</option>
             <option value="en" ${modal.translationTargetLang === "en" ? "selected" : ""}>English (en)</option>
+            <option value="bn" ${modal.translationTargetLang === "bn" ? "selected" : ""}>বাংলা (bn)</option>
+            <option value="zh-CN" ${modal.translationTargetLang === "zh-CN" ? "selected" : ""}>中文 (zh-CN)</option>
             <option value="ja" ${modal.translationTargetLang === "ja" ? "selected" : ""}>日本語 (ja)</option>
             <option value="ko" ${modal.translationTargetLang === "ko" ? "selected" : ""}>한국어 (ko)</option>
             <option value="es" ${modal.translationTargetLang === "es" ? "selected" : ""}>Español (es)</option>
@@ -8865,7 +8868,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           <span class="setting-label">${tHtml("已是默认语言时互译为（含输入框）")}</span>
           <select id="modal-translation-secondary-lang" class="modal-input setting-select" ${saving ? "disabled" : ""}>
             <option value="en" ${modal.translationSecondaryLang === "en" ? "selected" : ""}>English (en)</option>
-            <option value="zh-CN" ${modal.translationSecondaryLang === "zh-CN" ? "selected" : ""}>简体中文 (zh-CN)</option>
+            <option value="bn" ${modal.translationSecondaryLang === "bn" ? "selected" : ""}>বাংলা (bn)</option>
+            <option value="zh-CN" ${modal.translationSecondaryLang === "zh-CN" ? "selected" : ""}>中文 (zh-CN)</option>
             <option value="ja" ${modal.translationSecondaryLang === "ja" ? "selected" : ""}>日本語 (ja)</option>
             <option value="ko" ${modal.translationSecondaryLang === "ko" ? "selected" : ""}>한국어 (ko)</option>
             <option value="es" ${modal.translationSecondaryLang === "es" ? "selected" : ""}>Español (es)</option>
@@ -8938,7 +8942,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       </label>
       <div class="setting-field">
         <div class="setting-field-head">
-          <label class="modal-desc" for="modal-download-directory">${tHtml("文件下载置")}</label>
+          <label class="modal-desc" for="modal-download-directory">${tHtml("文件下载位置")}</label>
         </div>
         <input id="modal-download-directory" class="modal-input" readonly value="${escapeHtml(modal.downloadDirectory || t("系统默认下载目录"))}" />
         <div class="preset-chips">
@@ -8963,6 +8967,21 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         ${state.globalShortcutError && !modal.error ? `<div class="modal-hint error-hint">${escapeHtml(tBackend(state.globalShortcutError))}</div>` : `<div class="modal-hint">${tHtml("在任意应用中按下快捷键即可显示或隐藏主窗口；托盘菜单可完全退出。")}</div>`}
       </div>
       ` : ""}
+      <div class="mp-danger-card">
+        <div class="mp-danger-title">⚠️ ${tr("Reset / Delete All Data", "সব ডেটা রিসেট / মুছে ফেলুন")}</div>
+        <div class="mp-danger-sub">${tr(
+          "Deletes all saved AI sessions, accounts, proxies, settings, and local cache on this device so you can start completely fresh.",
+          "এই ডিভাইসের সব সেভ করা এআই সেশন, অ্যাকাউন্ট, প্রক্সি, সেটিংস ও ক্যাশ স্থায়ীভাবে মুছে নতুন করে শুরু করবে।"
+        )}</div>
+        <div class="mp-danger-actions">
+          ${
+            !confirmResetAllStep
+              ? `<button id="mp-reset-arm-btn" class="btn danger-outline" type="button" ${saving || resettingAllData ? "disabled" : ""}>${tr("Reset / Delete All Data", "সব ডেটা মুছুন")}</button>`
+              : `<button id="mp-reset-confirm-btn" class="btn mp-btn-danger-solid" type="button" ${resettingAllData ? "disabled" : ""}>${resettingAllData ? tr("Deleting...", "মুছে ফেলা হচ্ছে...") : tr("Confirm Delete Everything", "হ্যাঁ, সবকিছু মুছে ফেলুন")}</button>
+                 <button id="mp-reset-cancel-btn" class="btn" type="button" ${resettingAllData ? "disabled" : ""}>${tr("Cancel", "বাতিল")}</button>`
+          }
+        </div>
+      </div>
     `;
 
     const automationTabHtml = `
@@ -9165,7 +9184,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         ${modal.bridgeStatus?.lastError ? `<div class="modal-hint error-hint">${escapeHtml(tBackend(modal.bridgeStatus.lastError))}</div>` : ""}
         ${modal.bridgeMessage ? `<div class="modal-hint ok-hint">${escapeHtml(modal.bridgeMessage)}</div>` : ""}
         <div class="modal-hint">${tHtml(
-          "安装步骤：① 点「一键准备扩展目录」（自动定并选中 {0} 文件夹）；② 点「复制 chrome://extensions」在 Chrome / Edge 打开并开启右上角「开发者模式」；③ 直接把选中的 {0} 文件夹拖进扩展页面（或点「加载未打包的扩展程序」选中该文件夹），再把上方端口与配对密钥填入扩展。",
+          "安装步骤：① 点「一键准备扩展目录」（自动定位并选中 {0} 文件夹）；② 点「复制 chrome://extensions」在 Chrome / Edge 打开并开启右上角「开发者模式」；③ 直接把选中的 {0} 文件夹拖进扩展页面（或点「加载未打包的扩展程序」选中该文件夹），再把上方端口与配对密钥填入扩展。",
           "<code>browser-extension</code>"
         )}</div>
       </div>
@@ -9324,7 +9343,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         ${desktopSocialEnabled ? `
         <div class="appearance-row-head" style="padding-top:10px;border-top:1px solid var(--wx-border);margin-top:8px;">
           <div>
-            <div class="appearance-title">${tHtml("侧栏停靠置")}</div>
+            <div class="appearance-title">${tHtml("侧栏停靠位置")}</div>
             <div class="appearance-sub">${tHtml("两侧分栏在宽屏默认并排显示；收归左侧栏将在左侧导航栏顶部切换，也可在侧栏顶部一键互切")}</div>
           </div>
           <div class="appearance-seg" role="group">
@@ -9627,7 +9646,14 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           ${!isBatch ? `
             <label class="modal-desc" for="modal-alias-input">${tHtml("Account name (optional)")}</label>
             <input id="modal-alias-input" class="modal-input" maxlength="60" placeholder="${aliasPlaceholder}" aria-label="${tHtml("备注名称")}" value="${escapeHtml(modal.draft)}" ${saving ? "disabled" : ""} />
-            ${creating ? `<div class="modal-hint" style="margin-top:6px;">${tHtml("Just enter a name (or leave blank) and click Create and open to sign in. Everything below is optional.")}</div>` : ""}
+            ${creating ? `<div class="modal-hint" style="margin-top:6px;">${tHtml("Just enter a name (or leave blank) and click Create and open to sign in. Everything below is optional.")}</div>
+            <div class="mp-privacy-callout">
+              <span class="mp-privacy-callout-icon">🛡️</span>
+              <span>${tr(
+                "Your password is entered only on Google/Claude's own login page. MusePrime never sees or stores your password. Your session stays on this device.",
+                "আপনার পাসওয়ার্ড শুধুমাত্র Google/Claude-এর নিজস্ব লগইন পেজেই দেওয়া হয়। MusePrime কখনো আপনার পাসওয়ার্ড দেখে বা সংরক্ষণ করে না। আপনার সেশন এই ডিভাইসেই থাকে।"
+              )}<button id="mp-add-faq-btn" class="mp-privacy-callout-link" type="button">${tr("Quick FAQ →", "দ্রুত FAQ →")}</button></span>
+            </div>` : ""}
           ` : ""}
           ${cookieInfo ? `<div class="cookie-detail-box ${cookieInfo.tone}" title="${escapeHtml(cookieInfo.tooltip)}"><span class="cookie-expiry-dot"></span><span>${escapeHtml(cookieInfo.detailText)}</span></div>` : ""}
           ${isBatch ? `
@@ -11115,7 +11141,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                     `
                     : `
                       <textarea id="pool-proxies-input" class="modal-input pool-textarea" rows="4" placeholder="http://{account}:TOKEN@127.0.0.1:2260&#10;https://user:pass@proxy.example.com:8443&#10;http://127.0.0.1:17891-17895&#10;socks5://user:pass@1.2.3.4:1080" spellcheck="false" ${saving ? "disabled" : ""}>${escapeHtml(ppModal.proxiesDraft)}</textarea>
-                      <div class="modal-hint">${tHtml("支持纯动态入口（如 socks5://user:pass@host:1000）及模板占符：{0}（按账号粘性会话，可一键换 IP）、{1}（按连接随机换 IP）", "<code>{session}</code>", "<code>{rand}</code>")}</div>
+                      <div class="modal-hint">${tHtml("支持纯动态入口（如 socks5://user:pass@host:1000）及模板占位符：{0}（按账号粘性会话，可一键换 IP）、{1}（按连接随机换 IP）", "<code>{session}</code>", "<code>{rand}</code>")}</div>
                       ${
                         ppModal.testResults && ppModal.testResults.length > 0
                           ? `<div class="pool-test-list">
@@ -16398,7 +16424,7 @@ function render(): void {
       ? buildDesktopExtensionContext(snapshot)
       : null;
     root.innerHTML = `
-      <div class="desktop-shell wx-desktop ${snapshot.platform === "windows" ? "is-windows" : snapshot.platform === "macos" ? "is-macos" : ""}">
+      <div class="desktop-shell wx-desktop ${snapshot.platform === "windows" ? "is-windows" : snapshot.platform === "macos" ? "is-macos" : ""} ${isPrivacyLocked() ? "is-pin-locked" : ""}">
         <div class="lg-blobs" aria-hidden="true">
           <div class="lg-blob lg-blob-1"></div>
           <div class="lg-blob lg-blob-2"></div>
@@ -17267,6 +17293,29 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     },
     onLockStateChange: () => {
       syncDesktopOverlayActive();
+      if (!isPrivacyLocked() && !isPrivacyModalOpen()) {
+        requestAnimationFrame(() => syncDesktopLeftPaneWidthToBackend(true));
+      }
+    },
+    renameAccount: (pid: string, uuid: string) => {
+      const acc = state.accounts.find((a) => a.providerId === pid && a.uuid === uuid);
+      if (!acc) return;
+      void setModal({
+        kind: "rename",
+        account: acc,
+        draft: acc.autoAlias ? "" : acc.alias,
+        proxyDraft: acc.proxyUrl ?? "",
+        proxyViaRelayDraft: Boolean(acc.proxyViaRelay),
+        proxyPoolIdDraft: acc.proxyPoolId ?? "",
+        proxyPoolNodeIdDraft: acc.proxyPoolNodeId ?? "",
+        timezoneDraft: acc.timezone ?? "",
+        cookieDraft: "",
+        lightweightChat: Boolean(acc.lightweightChat),
+      });
+    },
+    onLanguageChange: () => {
+      void syncNativeLanguage();
+      rerenderPreservingScroll();
     },
     reloginAccount: async (pid: string, uuid: string) => {
       if (!isMobilePlatform(state.platform)) {
@@ -17383,6 +17432,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     },
     syncOverlay: () => {
       syncDesktopOverlayActive();
+    },
+    onLanguageChange: () => {
+      void syncNativeLanguage();
+      rerenderPreservingScroll();
     },
   });
 
@@ -20444,11 +20497,44 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
   document.querySelector<HTMLSelectElement>("#modal-language-select")?.addEventListener("change", (event) => {
     const value = (event.currentTarget as HTMLSelectElement).value;
-    if (value !== "zh-CN" && value !== "en") return;
+    if (value !== "en" && value !== "bn") return;
     setLanguage(value);
     void syncNativeLanguage();
     rerenderPreservingScroll();
     document.querySelector<HTMLSelectElement>("#modal-language-select")?.focus({ preventScroll: true });
+  });
+
+  document.querySelector<HTMLButtonElement>("#mp-add-faq-btn")?.addEventListener("click", () => {
+    openPrimeProModal("guide", 1);
+    syncDesktopOverlayActive();
+    rerenderPreservingScroll();
+  });
+
+  document.querySelector<HTMLButtonElement>("#mp-reset-arm-btn")?.addEventListener("click", () => {
+    confirmResetAllStep = true;
+    rerenderPreservingScroll();
+  });
+  document.querySelector<HTMLButtonElement>("#mp-reset-cancel-btn")?.addEventListener("click", () => {
+    confirmResetAllStep = false;
+    rerenderPreservingScroll();
+  });
+  document.querySelector<HTMLButtonElement>("#mp-reset-confirm-btn")?.addEventListener("click", async () => {
+    if (resettingAllData) return;
+    resettingAllData = true;
+    rerenderPreservingScroll();
+    try {
+      await invoke("reset_all_app_data");
+      try { localStorage.clear(); } catch {}
+      try { sessionStorage.clear(); } catch {}
+      window.location.reload();
+    } catch (err) {
+      resettingAllData = false;
+      confirmResetAllStep = false;
+      if (snapshot) {
+        snapshot.notice = tBackend(String(err));
+      }
+      rerenderPreservingScroll();
+    }
   });
 
   document.querySelector("#modal-pick-download-directory")?.addEventListener("click", async () => {
@@ -24612,8 +24698,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       }
       if (modal === cur) {
         cur.bridgeMessage = copied
-          ? t("已定 browser-extension 文件夹（路径已复制，可直接拖进 Chrome 扩展页）：{0}", dir)
-          : t("已定扩展文件夹：{0}", dir);
+          ? t("已定位 browser-extension 文件夹（路径已复制，可直接拖进 Chrome 扩展页）：{0}", dir)
+          : t("已定位扩展文件夹：{0}", dir);
         render();
       }
     } catch (err) {
@@ -28524,6 +28610,7 @@ async function bootstrap(): Promise<void> {
   }
   render();
   (window as unknown as { __maamAppMounted?: boolean }).__maamAppMounted = true;
+  syncDesktopOverlayActive();
   syncDesktopLeftPaneWidthToBackend(true);
   scheduleDesktopLayoutSyncAfterZoom();
   void (async () => {

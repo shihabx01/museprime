@@ -22,6 +22,8 @@ import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewFeature
 import app.tauri.annotation.Command
@@ -46,32 +48,50 @@ import kotlin.concurrent.thread
 internal object AccountSessionLanguage {
     private const val PREFS_NAME = "maam_ui_prefs"
     private const val PREF_ENGLISH_KEY = "ui_english"
+    private const val PREF_LANG_KEY = "ui_lang"
 
     @Volatile
-    var english = Locale.getDefault().language != "zh"
+    var english = true
+
+    @Volatile
+    var langCode = "en"
 
     fun init(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        english = if (prefs.contains(PREF_ENGLISH_KEY)) {
-            prefs.getBoolean(PREF_ENGLISH_KEY, english)
-        } else {
-            Locale.getDefault().language != "zh"
-        }
+        val saved = prefs.getString(PREF_LANG_KEY, "en") ?: "en"
+        langCode = if (saved == "bn") "bn" else "en"
+        english = true
     }
 
     fun setEnglish(context: Context, value: Boolean) {
-        english = value
+        english = true
+        langCode = if (value) "en" else "en"
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean(PREF_ENGLISH_KEY, value)
+            .putBoolean(PREF_ENGLISH_KEY, true)
+            .putString(PREF_LANG_KEY, langCode)
             .apply()
     }
 
-    fun text(chinese: String, english: String): String = if (this.english) english else chinese
+    fun setLanguageCode(context: Context, code: String) {
+        langCode = if (code == "bn") "bn" else "en"
+        english = true
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(PREF_ENGLISH_KEY, true)
+            .putString(PREF_LANG_KEY, langCode)
+            .apply()
+    }
+
+    fun isBangla(): Boolean = langCode == "bn"
+
+    fun text(@Suppress("UNUSED_PARAMETER") chinese: String, english: String): String = english
+
+    fun localized(en: String, bn: String): String = if (isBangla()) bn else en
 
     fun localizeTitle(raw: String): String {
-        if (!this.english) return raw
         return raw
             .replace("小豆 · 豆包", "Xiaodou · Doubao")
             .replace("小豆", "Xiaodou")
@@ -81,7 +101,8 @@ internal object AccountSessionLanguage {
 
 @InvokeArg
 class UiLanguageArgs {
-    var english: Boolean = false
+    var english: Boolean = true
+    var lang: String? = null
 }
 
 @InvokeArg
@@ -220,6 +241,24 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
     private val localNetPermSeq = AtomicInteger(0)
 
     override fun load(webView: WebView) {
+        activity.runOnUiThread {
+            ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
+                val navBottomPx = insets.getInsets(
+                    WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout()
+                ).bottom
+                val density = view.resources.displayMetrics.density.coerceAtLeast(1f)
+                var cssPx = kotlin.math.ceil(navBottomPx / density).toInt()
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && cssPx < 16) {
+                    cssPx = 16
+                }
+                webView.evaluateJavascript(
+                    "try { document.documentElement.style.setProperty('--android-nav-bottom', '${cssPx}px'); } catch (_) {}",
+                    null,
+                )
+                insets
+            }
+            ViewCompat.requestApplyInsets(webView)
+        }
         if (backCallbackInstalled) return
         val compActivity = activity as? ComponentActivity ?: return
         backCallbackInstalled = true
@@ -240,7 +279,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                                     lastBackPressMs = now
                                     Toast.makeText(
                                         activity,
-                                        AccountSessionLanguage.text("再按一次返回退出应用", "Press back again to exit"),
+                                        AccountSessionLanguage.localized("Press back again to exit", "বের হতে আবার ব্যাক চাপুন"),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -254,7 +293,13 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun setUiLanguage(invoke: Invoke) {
-        AccountSessionLanguage.setEnglish(activity, invoke.parseArgs(UiLanguageArgs::class.java).english)
+        val args = invoke.parseArgs(UiLanguageArgs::class.java)
+        val lang = args.lang?.trim()
+        if (!lang.isNullOrEmpty()) {
+            AccountSessionLanguage.setLanguageCode(activity, lang)
+        } else {
+            AccountSessionLanguage.setEnglish(activity, args.english)
+        }
         invoke.resolve(JSObject())
     }
 
@@ -1079,13 +1124,38 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                     source.inputStream().use { input -> input.copyTo(out) }
                 }
                 val location = when {
-                    saved.inGallery -> "Pictures/Diehao/${saved.filename}"
+                    saved.inGallery -> "Pictures/MusePrime/${saved.filename}"
                     saved.publicDownloads -> "Download/${saved.filename}"
                     else -> saved.directory?.resolve(saved.filename)?.absolutePath ?: saved.filename
                 }
                 invoke.resolve(JSObject().apply { put("location", location) })
             } catch (error: Exception) {
                 invoke.reject(error.message ?: AccountSessionLanguage.text("保存文件失败", "Could not save file"))
+            }
+        }
+    }
+
+    @Command
+    fun resetAllProfiles(invoke: Invoke) {
+        activity.runOnUiThread {
+            try {
+                RecentAccountPages.discardAll()
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                    val store = ProfileStore.getInstance()
+                    for (name in store.allProfileNames.toList()) {
+                        runCatching { store.deleteProfile(name) }
+                    }
+                } else {
+                    for (name in LegacyCookieVault.allProfileNames(activity).toList()) {
+                        runCatching { LegacyCookieVault.deleteProfile(activity, name) }
+                    }
+                }
+                runCatching {
+                    activity.getSharedPreferences("museprime_desktop_mode", Context.MODE_PRIVATE).edit().clear().apply()
+                }
+                invoke.resolve(JSObject())
+            } catch (t: Throwable) {
+                invoke.reject(t.message ?: "Failed to reset Android profiles")
             }
         }
     }

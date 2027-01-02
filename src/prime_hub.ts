@@ -1,4 +1,8 @@
 import type { AccountKey, AccountRecord, ManagerSnapshot, ProviderInfo } from "./types";
+import { getLanguage, setLanguage, tr } from "./i18n";
+
+let pinKeydownBound = false;
+let latestPinCb: PrimeHubCallbacks | null = null;
 
 export type PrimeCategory = "all" | "work" | "personal" | "research" | "creator";
 
@@ -168,7 +172,9 @@ export interface PrimeHubCallbacks {
   saveNote: (title: string, content: string) => Promise<void> | void;
   onLockStateChange: () => void;
   reloginAccount?: (providerId: string, uuid: string) => Promise<void> | void;
+  renameAccount?: (providerId: string, uuid: string) => void;
   deleteAccount?: (providerId: string, uuid: string) => Promise<void> | void;
+  onLanguageChange?: (lang: "en" | "bn") => void;
   openByokStudio?: () => void;
   openGuideModal?: () => void;
   openSecurityModal?: () => void;
@@ -425,6 +431,7 @@ const ICON_PH_GUIDE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="non
 const ICON_PH_SHIELD = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`;
 const ICON_PH_BUG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>`;
 const ICON_PH_RELOAD = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`;
+const ICON_PH_EDIT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
 const ICON_PH_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
 
 // ---------------------------------------------------------------------------
@@ -500,16 +507,16 @@ function renderHubAccountCard(
       <div class="ph-account-main">
         <div class="ph-account-top">
           <span class="ph-account-name">${escapeHtml(acc.alias)}</span>
-          ${isActive ? `<span class="ph-live-chip">Current</span>` : ""}
+          ${isActive ? `<span class="ph-live-chip">${tr("Current", "চালু")}</span>` : ""}
         </div>
         <div class="ph-account-meta">
           <span class="ph-provider-pill">${escapeHtml(provName)}</span>
-          <button class="ph-tag-pill ph-tag-${cat}" data-ph-cycle-tag-provider="${escapeHtml(acc.providerId)}" data-ph-cycle-tag-uuid="${escapeHtml(acc.uuid)}" title="Tap to switch category" type="button">${escapeHtml(formatCategoryLabel(cat))}</button>
-          <span class="ph-mode-text">${isNative ? "Native" : "Isolated"}</span>
+          <button class="ph-tag-pill ph-tag-${cat}" data-ph-cycle-tag-provider="${escapeHtml(acc.providerId)}" data-ph-cycle-tag-uuid="${escapeHtml(acc.uuid)}" title="${tr("Tap to switch category", "ক্যাটাগরি পরিবর্তন করুন")}" type="button">${escapeHtml(formatCategoryLabel(cat))}</button>
+          <span class="ph-mode-text">${isNative ? tr("Native", "নেটিভ") : tr("Isolated", "আইসোলেটেড")}</span>
         </div>
         <div class="ph-account-status-row">
           <span class="ph-conn-text ${isConnected ? "is-ok" : ""}">
-            ${isConnected ? "Connected · Session saved" : "Open to sign in"}
+            ${isConnected ? tr("Connected · Session saved", "সংযুক্ত · সেশন সংরক্ষিত") : tr("Open to sign in", "সাইন-ইন করতে খুলুন")}
           </span>
           ${
             quotaPct !== null
@@ -518,8 +525,9 @@ function renderHubAccountCard(
           }
         </div>
       </div>
-      <button class="ph-relogin-btn" data-ph-relogin-provider="${escapeHtml(acc.providerId)}" data-ph-relogin-uuid="${escapeHtml(acc.uuid)}" title="Reload / Re-login session" aria-label="Reload or re-login session" type="button">${ICON_PH_RELOAD}</button>
-      <button class="ph-delete-btn" data-ph-delete-provider="${escapeHtml(acc.providerId)}" data-ph-delete-uuid="${escapeHtml(acc.uuid)}" title="Delete account" aria-label="Delete account" type="button">${ICON_PH_TRASH}</button>
+      <button class="ph-rename-btn" data-ph-rename-provider="${escapeHtml(acc.providerId)}" data-ph-rename-uuid="${escapeHtml(acc.uuid)}" title="${tr("Rename account", "নাম পরিবর্তন করুন")}" aria-label="${tr("Rename account", "নাম পরিবর্তন করুন")}" type="button">${ICON_PH_EDIT}</button>
+      <button class="ph-relogin-btn" data-ph-relogin-provider="${escapeHtml(acc.providerId)}" data-ph-relogin-uuid="${escapeHtml(acc.uuid)}" title="${tr("Reload / Re-login session", "রিলোড / পুনরায় লগইন")}" aria-label="${tr("Reload or re-login session", "রিলোড বা পুনরায় লগইন")}" type="button">${ICON_PH_RELOAD}</button>
+      <button class="ph-delete-btn" data-ph-delete-provider="${escapeHtml(acc.providerId)}" data-ph-delete-uuid="${escapeHtml(acc.uuid)}" title="${tr("Delete account", "অ্যাকাউন্ট মুছুন")}" aria-label="${tr("Delete account", "অ্যাকাউন্ট মুছুন")}" type="button">${ICON_PH_TRASH}</button>
       <span class="ph-account-chevron" aria-hidden="true">›</span>
     </div>
   `;
@@ -535,6 +543,7 @@ export function renderPrimeHomeView(
   const connected = countConnectedAccounts(state);
   const platforms = countActivePlatforms(state);
   const pinEnabled = isPrivacyPinEnabled();
+  const isBn = getLanguage() === "bn";
 
   const filteredAccounts = state.accounts.filter((acc) => {
     if (activeHomeCategory === "all") return true;
@@ -560,14 +569,14 @@ export function renderPrimeHomeView(
             <img src="/museprime-logo-rounded.png" alt="MusePrime" class="ph-app-mark" draggable="false" />
             <div>
               <div class="ph-app-title">MusePrime</div>
-              <div class="ph-app-subtitle">All AI accounts, one workspace</div>
+              <div class="ph-app-subtitle">${tr("All AI accounts, one workspace", "সব এআই অ্যাকাউন্ট এক জায়গায়")}</div>
             </div>
           </div>
           <div class="ph-topbar-actions">
-            <span class="ph-unlimited-badge">∞ Unlimited</span>
-            <button class="ph-icon-btn" data-ph-action="open-guide" title="Quick Guide & FAQ" type="button">${ICON_PH_GUIDE}</button>
-            <button class="ph-icon-btn" data-ph-action="open-security" title="Privacy & Security Trust" type="button">${ICON_PH_SHIELD}</button>
-            <button class="ph-icon-btn ${pinEnabled ? "is-armed" : ""}" data-ph-action="lock" title="${pinEnabled ? "Lock workspace" : "Set Privacy PIN"}" type="button">${ICON_PH_LOCK}</button>
+            <button class="ph-lang-toggle" data-ph-action="toggle-lang" title="Switch language (English / বাংলা)" type="button">${isBn ? "EN" : "বাং"}</button>
+            <button class="ph-icon-btn" data-ph-action="open-guide" title="${tr("Quick Guide & FAQ", "গাইড ও FAQ")}" type="button">${ICON_PH_GUIDE}</button>
+            <button class="ph-icon-btn" data-ph-action="open-security" title="${tr("Privacy & Security Trust", "প্রাইভেসি ও নিরাপত্তা")}" type="button">${ICON_PH_SHIELD}</button>
+            <button class="ph-icon-btn ${pinEnabled ? "is-armed" : ""}" data-ph-action="lock" title="${pinEnabled ? tr("Lock workspace", "ওয়ার্কস্পেস লক করুন") : tr("Set Privacy PIN", "PIN লক সেট করুন")}" type="button">${ICON_PH_LOCK}</button>
           </div>
         </header>
       `
@@ -576,16 +585,17 @@ export function renderPrimeHomeView(
           <div class="ph-brand-lockup">
             <img src="/museprime-logo-rounded.png" alt="MusePrime" class="ph-app-mark" draggable="false" />
             <div>
-              <h1 class="ph-desktop-title">Prime Workspace</h1>
-              <p class="ph-desktop-sub">Unlimited isolated AI accounts · Muse, ChatGPT, Gemini, Claude, DeepSeek, Grok &amp; Manus</p>
+              <h1 class="ph-desktop-title">${tr("Prime Workspace", "প্রাইম ওয়ার্কস্পেস")}</h1>
+              <p class="ph-desktop-sub">${tr("Unlimited isolated AI accounts · Muse, ChatGPT, Gemini, Claude, DeepSeek, Grok & Manus", "আনলিমিটেড আলাদা এআই অ্যাকাউন্ট · Muse, ChatGPT, Gemini, Claude, DeepSeek, Grok ও Manus")}</p>
             </div>
           </div>
           <div class="ph-topbar-actions">
-            <span class="ph-unlimited-badge">∞ Unlimited · Free</span>
-            <button class="ph-btn ph-btn-ghost" data-ph-action="open-guide" type="button">${ICON_PH_GUIDE}<span>Guide</span></button>
-            <button class="ph-btn ph-btn-ghost" data-ph-action="open-security" type="button">${ICON_PH_SHIELD}<span>Security</span></button>
-            <button class="ph-btn ph-btn-ghost" data-ph-action="lock" type="button">${ICON_PH_LOCK}<span>${pinEnabled ? "Lock Now" : "Privacy Lock"}</span></button>
-            <button class="ph-btn ph-btn-primary" data-ph-action="add-account" type="button">${ICON_PH_PLUS}<span>Add Account</span></button>
+            <span class="ph-unlimited-badge">∞ ${tr("Unlimited · Free", "আনলিমিটেড · ফ্রি")}</span>
+            <button class="ph-lang-toggle" data-ph-action="toggle-lang" title="Switch language (English / বাংলা)" type="button">${isBn ? "EN / বাং" : "EN / বাং"}</button>
+            <button class="ph-btn ph-btn-ghost" data-ph-action="open-guide" type="button">${ICON_PH_GUIDE}<span>${tr("Guide", "গাইড")}</span></button>
+            <button class="ph-btn ph-btn-ghost" data-ph-action="open-security" type="button">${ICON_PH_SHIELD}<span>${tr("Security", "নিরাপত্তা")}</span></button>
+            <button class="ph-btn ph-btn-ghost" data-ph-action="lock" type="button">${ICON_PH_LOCK}<span>${pinEnabled ? tr("Lock Now", "লক করুন") : tr("Privacy Lock", "PIN লক")}</span></button>
+            <button class="ph-btn ph-btn-primary" data-ph-action="add-account" type="button">${ICON_PH_PLUS}<span>${tr("Add Account", "অ্যাকাউন্ট যোগ করুন")}</span></button>
           </div>
         </header>
       `
@@ -818,11 +828,11 @@ export function renderPrimeBroadcastView(
               ${templates
                 .slice(0, 8)
                 .map((tpl) => {
-                  const enTitles: Record<string, string> = {
-                    "总结核心要点": "Summarize Key Points",
-                    "中英专业翻译": "Translate Text",
-                    "代码审查与优化": "Code Review & Fix",
-                    "润色与精简表达": "Polish & Refine",
+                  const enTitlesById: Record<string, string> = {
+                    "builtin-sum": tr("Summarize Key Points", "মূল বিষয় সারসংক্ষেপ"),
+                    "builtin-tr": tr("Translate Text", "অনুবাদ করুন"),
+                    "builtin-code": tr("Code Review & Fix", "কোড রিভিউ ও ফিক্স"),
+                    "builtin-polish": tr("Polish & Refine", "লেখা পরিমার্জনা"),
                   };
                   const enContent: Record<string, string> = {
                     "builtin-sum": "Summarize the key takeaways, important facts, and action items in clear bullet points:\n",
@@ -830,8 +840,8 @@ export function renderPrimeBroadcastView(
                     "builtin-code": "Review the following code or error log, identify bugs or bottlenecks, and provide a clean ready-to-run fix:\n",
                     "builtin-polish": "Rewrite and polish the following text to be clearer, sharper, and more professional without changing its meaning:\n",
                   };
-                  const label = enTitles[tpl.title] ?? tpl.title;
-                  const content = enTitles[tpl.title] && enContent[tpl.id] ? enContent[tpl.id] : tpl.content;
+                  const label = enTitlesById[tpl.id] ?? tpl.title;
+                  const content = enContent[tpl.id] ?? tpl.content;
                   return `<button class="ph-tpl-chip" data-ph-broadcast-tpl="${escapeHtml(content)}" type="button">/${escapeHtml(tpl.shortcut)} · ${escapeHtml(label)}</button>`;
                 })
                 .join("")}
@@ -1097,8 +1107,8 @@ export function renderPrivacyLockOverlay(): string {
     <div class="ph-lock-overlay" role="dialog" aria-modal="true" aria-label="MusePrime Privacy Lock">
       <div class="ph-lock-card">
         <img src="/museprime-logo-rounded.png" alt="MusePrime" class="ph-lock-logo" draggable="false" />
-        <h2 class="ph-lock-title">MusePrime Locked</h2>
-        <p class="ph-lock-sub">Enter your 4-digit PIN to unlock your AI sessions</p>
+        <h2 class="ph-lock-title">${tr("MusePrime Locked", "MusePrime লক করা আছে")}</h2>
+        <p class="ph-lock-sub">${tr("Enter your 4-digit PIN to unlock your AI sessions", "আপনার এআই সেশন আনলক করতে ৪-সংখ্যার PIN দিন")}</p>
         <div class="ph-pin-dots">${dots}</div>
         ${privacyPinError ? `<div class="ph-pin-err">${escapeHtml(privacyPinError)}</div>` : `<div class="ph-pin-err-spacer"></div>`}
         <div class="ph-keypad">
@@ -1124,34 +1134,34 @@ export function renderPrivacyPinModal(): string {
     <div class="ph-modal-backdrop" data-ph-pin-modal-close="1" role="dialog" aria-modal="true" aria-label="Privacy Lock Settings">
       <div class="ph-modal-card" data-ph-modal-stop="1">
         <div class="ph-modal-head">
-          <div class="ph-modal-title">${ICON_PH_LOCK}<span>${isDisable ? "Privacy PIN Lock Active" : "Set 4-Digit Privacy Lock"}</span></div>
+          <div class="ph-modal-title">${ICON_PH_LOCK}<span>${isDisable ? tr("Privacy PIN Lock Active", "PIN লক চালু আছে") : tr("Set 4-Digit Privacy Lock", "৪-সংখ্যার PIN লক সেট করুন")}</span></div>
           <button class="ph-icon-btn" data-ph-pin-modal-close="1" type="button" aria-label="Close">✕</button>
         </div>
         <p class="ph-modal-sub">${
           isDisable
-            ? "Your isolated AI sessions are protected by a local 4-digit PIN on launch."
-            : "Protect all your logged-in Muse, ChatGPT, Gemini, Claude & DeepSeek sessions with a local 4-digit PIN."
+            ? tr("Your isolated AI sessions are protected by a local 4-digit PIN on launch.", "আপনার এআই সেশনগুলো অ্যাপ চালুর সময় লোকাল ৪-সংখ্যার PIN দিয়ে সুরক্ষিত।")
+            : tr("Protect all your logged-in Muse, ChatGPT, Gemini, Claude & DeepSeek sessions with a local 4-digit PIN.", "আপনার সব লগইন করা সেশন একটি লোকাল ৪-সংখ্যার PIN দিয়ে সুরক্ষিত রাখুন।")
         }</p>
         ${
           isDisable
             ? `
           <div class="ph-modal-field">
-            <label class="ph-label" for="ph-pin-cur-input">Enter current 4-digit PIN to remove lock</label>
+            <label class="ph-label" for="ph-pin-cur-input">${tr("Enter current 4-digit PIN to remove lock", "লক বন্ধ করতে বর্তমান ৪-সংখ্যার PIN দিন")}</label>
             <input id="ph-pin-cur-input" class="ph-input" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="••••" value="${escapeHtml(privacyDraftPin)}" />
           </div>
           ${privacyModalError ? `<div class="ph-pin-err">${escapeHtml(privacyModalError)}</div>` : ""}
           <div class="ph-modal-actions">
-            <button id="ph-pin-lock-now-btn" class="ph-btn ph-btn-ghost" type="button">Lock Now</button>
-            <button id="ph-pin-remove-btn" class="ph-btn ph-btn-danger" type="button">Disable PIN</button>
+            <button id="ph-pin-lock-now-btn" class="ph-btn ph-btn-ghost" type="button">${tr("Lock Now", "এখনই লক করুন")}</button>
+            <button id="ph-pin-remove-btn" class="ph-btn ph-btn-danger" type="button">${tr("Disable PIN", "PIN বন্ধ করুন")}</button>
           </div>
         `
             : `
           <div class="ph-modal-field">
-            <label class="ph-label" for="ph-pin-new-input">New 4-digit PIN</label>
+            <label class="ph-label" for="ph-pin-new-input">${tr("New 4-digit PIN", "নতুন ৪-সংখ্যার PIN")}</label>
             <input id="ph-pin-new-input" class="ph-input" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="••••" value="${escapeHtml(privacyDraftPin)}" />
           </div>
           <div class="ph-modal-field">
-            <label class="ph-label" for="ph-pin-confirm-input">Confirm 4-digit PIN</label>
+            <label class="ph-label" for="ph-pin-confirm-input">${tr("Confirm 4-digit PIN", "PIN নিশ্চিত করুন")}</label>
             <input id="ph-pin-confirm-input" class="ph-input" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="••••" value="${escapeHtml(privacyDraftConfirm)}" />
           </div>
           ${privacyModalError ? `<div class="ph-pin-err">${escapeHtml(privacyModalError)}</div>` : ""}
@@ -1222,6 +1232,17 @@ export function bindPrimeHubEvents(state: ManagerSnapshot, cb: PrimeHubCallbacks
     });
   });
 
+  // 1-click Rename account on account card
+  document.querySelectorAll<HTMLElement>("[data-ph-rename-provider]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const pid = btn.dataset.phRenameProvider;
+      const uuid = btn.dataset.phRenameUuid;
+      if (!pid || !uuid) return;
+      cb.renameAccount?.(pid, uuid);
+    });
+  });
+
   // 1-click Re-login / Reload session on account card
   document.querySelectorAll<HTMLElement>("[data-ph-relogin-provider]").forEach((btn) => {
     btn.addEventListener("click", (ev) => {
@@ -1248,12 +1269,14 @@ export function bindPrimeHubEvents(state: ManagerSnapshot, cb: PrimeHubCallbacks
     });
   });
 
-  // Open account card
+  // Open account card with brief press feedback
   document.querySelectorAll<HTMLElement>("[data-ph-open-provider]").forEach((el) => {
     el.addEventListener("click", () => {
       const pid = el.dataset.phOpenProvider;
       const uuid = el.dataset.phOpenUuid;
       if (!pid || !uuid) return;
+      el.classList.add("is-opening");
+      setTimeout(() => el.classList.remove("is-opening"), 450);
       void cb.openAccount(pid, uuid);
     });
   });
@@ -1275,6 +1298,11 @@ export function bindPrimeHubEvents(state: ManagerSnapshot, cb: PrimeHubCallbacks
       const action = btn.dataset.phAction;
       if (action === "toggle-quick-add") {
         quickAddPickerOpen = !quickAddPickerOpen;
+        cb.rerender();
+      } else if (action === "toggle-lang") {
+        const next: "en" | "bn" = getLanguage() === "bn" ? "en" : "bn";
+        setLanguage(next);
+        cb.onLanguageChange?.(next);
         cb.rerender();
       } else if (action === "add-account") {
         cb.openAddAccountModal();
@@ -1567,36 +1595,56 @@ export function bindPrimeHubEvents(state: ManagerSnapshot, cb: PrimeHubCallbacks
     cb.showToast("Saved comparison to Notes");
   });
 
-  // Privacy Lock keypad bindings
-  document.querySelectorAll<HTMLElement>("[data-ph-pin-key]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const key = btn.dataset.phPinKey;
-      if (!key) return;
-      if (key === "back") {
-        privacyPinEntry = privacyPinEntry.slice(0, -1);
+  // Privacy Lock keypad + keyboard bindings
+  latestPinCb = cb;
+  const applyPinKey = async (key: string): Promise<void> => {
+    const activeCb = latestPinCb ?? cb;
+    if (key === "back") {
+      privacyPinEntry = privacyPinEntry.slice(0, -1);
+      privacyPinError = "";
+      activeCb.rerender();
+      return;
+    }
+    if (privacyPinEntry.length >= 4) return;
+    privacyPinEntry += key;
+    privacyPinError = "";
+    if (privacyPinEntry.length === 4) {
+      const candidate = await hashPin(privacyPinEntry);
+      if (candidate === privacyPinHash) {
+        privacyLocked = false;
+        privacyPinEntry = "";
         privacyPinError = "";
-        cb.rerender();
+        activeCb.onLockStateChange();
+        activeCb.rerender();
         return;
       }
-      if (privacyPinEntry.length >= 4) return;
-      privacyPinEntry += key;
-      privacyPinError = "";
-      if (privacyPinEntry.length === 4) {
-        const candidate = await hashPin(privacyPinEntry);
-        if (candidate === privacyPinHash) {
-          privacyLocked = false;
-          privacyPinEntry = "";
-          privacyPinError = "";
-          cb.onLockStateChange();
-          cb.rerender();
-          return;
-        }
-        privacyPinEntry = "";
-        privacyPinError = "Incorrect PIN. Try again.";
-      }
-      cb.rerender();
+      privacyPinEntry = "";
+      privacyPinError = tr("Incorrect PIN. Try again.", "ভুল PIN। আবার চেষ্টা করুন।");
+    }
+    activeCb.rerender();
+  };
+
+  document.querySelectorAll<HTMLElement>("[data-ph-pin-key]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.phPinKey;
+      if (!key) return;
+      void applyPinKey(key);
     });
   });
+
+  if (!pinKeydownBound) {
+    pinKeydownBound = true;
+    window.addEventListener("keydown", (ev) => {
+      if (!isPrivacyLocked()) return;
+      if (ev.key >= "0" && ev.key <= "9") {
+        ev.preventDefault();
+        void applyPinKey(ev.key);
+      } else if (ev.key === "Backspace") {
+        ev.preventDefault();
+        void applyPinKey("back");
+      }
+    });
+  }
 
   // Privacy PIN modal bindings
   document.querySelectorAll<HTMLElement>("[data-ph-pin-modal-close]").forEach((el) => {

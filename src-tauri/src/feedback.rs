@@ -13,6 +13,10 @@ pub struct CommunityReportRequest {
   pub diagnostics: String,
   pub app_version: String,
   pub platform: String,
+  #[serde(default)]
+  pub screenshot_base64: Option<String>,
+  #[serde(default)]
+  pub screenshot_name: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -58,6 +62,24 @@ pub async fn run_submit_community_report(
     return Err("Please describe your issue or idea before sending.".to_string());
   }
 
+  let screenshot_b64 = req
+    .screenshot_base64
+    .as_deref()
+    .map(str::trim)
+    .filter(|s| !s.is_empty());
+  if let Some(b64) = screenshot_b64 {
+    // Cap base64 string at ~1.5 MB (~1.1 MB binary image)
+    if b64.len() > 1_500_000 {
+      return Err("Screenshot is too large (max ~1 MB). Please choose a smaller image.".to_string());
+    }
+  }
+  let screenshot_name = req
+    .screenshot_name
+    .as_deref()
+    .map(str::trim)
+    .filter(|s| !s.is_empty())
+    .unwrap_or("screenshot.jpg");
+
   let Some(webhook_url) = baked_report_webhook_url() else {
     return Ok(CommunityReportResponse {
       delivered: false,
@@ -69,7 +91,7 @@ pub async fn run_submit_community_report(
   let client = crate::platform::new_reqwest_client_builder()
     .user_agent("MusePrime-Reporter/1.0")
     .connect_timeout(std::time::Duration::from_secs(12))
-    .timeout(std::time::Duration::from_secs(20))
+    .timeout(std::time::Duration::from_secs(30))
     .build()
     .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
 
@@ -91,7 +113,7 @@ pub async fn run_submit_community_report(
     req.diagnostics.trim()
   );
 
-  let payload = serde_json::json!({
+  let mut payload = serde_json::json!({
     "kind": req.kind.trim(),
     "title": title,
     "details": details,
@@ -103,6 +125,12 @@ pub async fn run_submit_community_report(
     "message": formatted_text,
     "source": "museprime-in-app"
   });
+  if let Some(b64) = screenshot_b64 {
+    if let Some(obj) = payload.as_object_mut() {
+      obj.insert("screenshotBase64".to_string(), serde_json::Value::String(b64.to_string()));
+      obj.insert("screenshotName".to_string(), serde_json::Value::String(screenshot_name.to_string()));
+    }
+  }
 
   let resp = client
     .post(webhook_url)

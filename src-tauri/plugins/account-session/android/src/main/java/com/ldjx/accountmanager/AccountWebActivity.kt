@@ -56,6 +56,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
@@ -79,6 +80,11 @@ class AccountWebActivity : AppCompatActivity() {
     private lateinit var desktopModeBtn: Button
     private lateinit var refreshBtn: Button
     private lateinit var closePopupBtn: Button
+    private lateinit var helperBannerRoot: LinearLayout
+    private lateinit var helperBannerText: TextView
+    private lateinit var helperBannerActionBtn: Button
+    private var helperBannerAction: (() -> Unit)? = null
+    private val dismissedHelperKeys = HashSet<String>()
     private lateinit var mainWebContainer: FrameLayout
     private lateinit var loadingView: ProgressBar
     private lateinit var popupOverlayRoot: LinearLayout
@@ -565,6 +571,7 @@ class AccountWebActivity : AppCompatActivity() {
         private const val BLOB_DOWNLOAD_INIT_SCRIPT = """
             (() => {
               try {
+                try { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true, writable: true }); } catch (_) {}
                 if (window.__maamBlobDownloads) return;
                 const objectUrls = new Map();
                 const downloads = new Map();
@@ -590,10 +597,12 @@ class AccountWebActivity : AppCompatActivity() {
                     setTimeout(() => {
                       objectUrls.delete(key);
                       try { revokeObjectURL(key); } catch (_) {}
-                    }, 15000);
+                    }, 25000);
                     return;
                   }
-                  return revokeObjectURL(url);
+                  setTimeout(() => {
+                    try { revokeObjectURL(url); } catch (_) {}
+                  }, 15000);
                 };
                 const shouldSkipDuplicate = (key) => {
                   const now = Date.now();
@@ -605,6 +614,16 @@ class AccountWebActivity : AppCompatActivity() {
                   }, 2000);
                   return false;
                 };
+                const readSliceBase64 = (slice) => new Promise((resolve, reject) => {
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    const res = String(reader.result || '');
+                    const idx = res.indexOf(',');
+                    resolve(idx >= 0 ? res.slice(idx + 1) : res);
+                  };
+                  reader.onerror = () => reject(reader.error || new Error('FileReader error'));
+                  reader.readAsDataURL(slice);
+                });
                 const streamBlobToBridge = (blobUrl, hintName, blobHint) => {
                   const bridge = window.$ANDROID_DOWNLOAD_BRIDGE_NAME;
                   if (!bridge || typeof bridge.beginDirectBlobDownload !== 'function') return false;
@@ -620,19 +639,14 @@ class AccountWebActivity : AppCompatActivity() {
                       if (blob.size > $MAX_BLOB_DOWNLOAD_BYTES) {
                         throw new Error('File exceeds 256MB limit');
                       }
-                      bridge.beginDirectBlobDownload(token, hintName || '', blob.type || '');
+                      const resolvedHint = hintName || (blob && typeof blob.name === 'string' ? blob.name : '') || '';
+                      bridge.beginDirectBlobDownload(token, resolvedHint, blob.type || '');
                       const chunkSize = 384 * 1024;
                       let offset = 0;
                       while (offset < blob.size) {
                         const slice = blob.slice(offset, offset + chunkSize);
-                        const buf = await slice.arrayBuffer();
-                        const bytes = new Uint8Array(buf);
-                        let binary = '';
-                        const step = 0x8000;
-                        for (let i = 0; i < bytes.length; i += step) {
-                          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
-                        }
-                        bridge.appendBlobChunk(token, btoa(binary));
+                        const b64 = await readSliceBase64(slice);
+                        bridge.appendBlobChunk(token, b64);
                         offset += chunkSize;
                       }
                       bridge.finishBlobDownload(token, false);
@@ -651,15 +665,17 @@ class AccountWebActivity : AppCompatActivity() {
                   const isBlob = url.startsWith('blob:');
                   const isData = url.startsWith('data:');
                   if (!hasDownloadAttr && !isBlob && !isData) return false;
-                  const name = link.download || '';
+                  const blobHint = isBlob ? objectUrls.get(url) : null;
+                  const fileHintName = (blobHint && typeof blobHint.name === 'string') ? blobHint.name : '';
+                  const name = link.download || fileHintName || '';
                   if (isBlob) {
-                    const expiresAt = Date.now() + 15000;
-                    downloads.set(url, { name, blob: objectUrls.get(url), expiresAt });
+                    const expiresAt = Date.now() + 25000;
+                    downloads.set(url, { name, blob: blobHint, expiresAt });
                     setTimeout(() => {
                       if (downloads.get(url)?.expiresAt === expiresAt) downloads.delete(url);
-                    }, 15000);
+                    }, 25000);
                     if (shouldSkipDuplicate(url)) return true;
-                    return streamBlobToBridge(url, name, objectUrls.get(url));
+                    return streamBlobToBridge(url, name, blobHint);
                   }
                   if (isData || url.startsWith('https://') || url.startsWith('http://')) {
                     const bridge = window.$ANDROID_DOWNLOAD_BRIDGE_NAME;
@@ -675,6 +691,13 @@ class AccountWebActivity : AppCompatActivity() {
                   if (handleAnchorDownload(this)) return;
                   return click.call(this);
                 };
+                const origDispatch = EventTarget.prototype.dispatchEvent;
+                EventTarget.prototype.dispatchEvent = function (ev) {
+                  if (this instanceof HTMLAnchorElement && ev && ev.type === 'click') {
+                    if (handleAnchorDownload(this)) return true;
+                  }
+                  return origDispatch.call(this, ev);
+                };
                 document.addEventListener('click', (event) => {
                   const path = typeof event.composedPath === 'function' ? event.composedPath() : null;
                   let link = path ? path.find((el) => el instanceof HTMLAnchorElement && el.hasAttribute('href')) : null;
@@ -689,15 +712,19 @@ class AccountWebActivity : AppCompatActivity() {
         """
 
         private val DOWNLOAD_HINT_EXTENSIONS = setOf(
-            "pdf", "zip", "rar", "7z", "tar", "gz", "tgz",
-            "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico",
-            "mp4", "mov", "webm", "mkv", "avi", "mp3", "wav", "m4a", "ogg", "flac",
-            "csv", "tsv", "json", "txt", "md", "xml", "yaml", "yml",
-            "doc", "docx", "xls", "xlsx", "ppt", "pptx", "apk",
+            "pdf", "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz",
+            "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "avif", "heic",
+            "mp4", "m4v", "3gp", "mov", "webm", "mkv", "avi", "mp3", "wav", "m4a", "ogg", "flac", "aac",
+            "csv", "tsv", "json", "txt", "md", "xml", "yaml", "yml", "sql", "rtf", "epub",
+            "py", "js", "mjs", "ts", "tsx", "jsx", "html", "htm", "css", "sh", "java", "kt", "rs", "go", "c", "cpp", "h",
+            "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "apk",
         )
 
         private const val DESKTOP_CHROME_UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
+
+        private const val MODERN_MOBILE_CHROME_UA =
+            "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.7103.125 Mobile Safari/537.36"
 
         private const val DESKTOP_VIEWPORT_SCRIPT = """
             (() => {
@@ -892,9 +919,18 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         private fun sanitizeAndroidUserAgent(raw: String): String {
-            return raw
+            var cleaned = raw
                 .replace("; wv)", ")")
                 .replace(Regex("""Version/\d+(?:\.\d+)*\s+"""), "")
+            val chromeMatch = Regex("""Chrome/(\d+)(?:\.\d+)*""").find(cleaned)
+            if (chromeMatch == null) {
+                return MODERN_MOBILE_CHROME_UA
+            }
+            val major = chromeMatch.groupValues[1].toIntOrNull() ?: 0
+            if (major < 136) {
+                cleaned = cleaned.replace(chromeMatch.value, "Chrome/136.0.7103.125")
+            }
+            return cleaned
         }
 
         private fun parseContentDispositionFilename(header: String?): String? {
@@ -1488,10 +1524,169 @@ class AccountWebActivity : AppCompatActivity() {
 
     override fun onPause() {
         snapshotLegacyVaultIfNeeded(currentSpec, mainWebView?.url)
+        flushActiveProfileCookies(mainWebView)
+        flushActiveProfileCookies(popupWebView)
         stopIdentityProbeLoop()
         mainWebView?.onPause()
         popupWebView?.onPause()
         super.onPause()
+    }
+
+    override fun onStop() {
+        snapshotLegacyVaultIfNeeded(currentSpec, mainWebView?.url)
+        flushActiveProfileCookies(mainWebView)
+        flushActiveProfileCookies(popupWebView)
+        super.onStop()
+    }
+
+    private fun flushActiveProfileCookies(wv: WebView?) {
+        runCatching {
+            val cm = if (wv != null && supportsMultiProfile()) {
+                WebViewCompat.getProfile(wv).cookieManager
+            } else {
+                android.webkit.CookieManager.getInstance()
+            }
+            cm.flush()
+        }
+    }
+
+    private fun openExternalUrlInSystemBrowser(rawUrl: String) {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme !in setOf("https", "http", "mailto", "tel")) return
+        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val ok = runCatching { startActivity(intent) }.isSuccess
+        if (!ok) {
+            showDownloadStatus(
+                text = AccountSessionLanguage.localized(
+                    "No browser app found to open this link.",
+                    "এই লিংক খোলার জন্য কোনো ব্রাউজার পাওয়া যায়নি।",
+                ),
+                canOpen = false, showDir = false, isError = true, autoHide = true,
+            )
+        }
+    }
+
+    private fun openWebViewUpdateStore() {
+        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.webview")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (runCatching { startActivity(market) }.isFailure) {
+            openExternalUrlInSystemBrowser("https://play.google.com/store/apps/details?id=com.google.android.webview")
+        }
+    }
+
+    private fun showHelperBanner(key: String, text: String, actionLabel: String, action: () -> Unit) {
+        if (!::helperBannerRoot.isInitialized) return
+        if (dismissedHelperKeys.contains(key)) return
+        helperBannerRoot.tag = key
+        helperBannerText.text = text
+        helperBannerActionBtn.text = actionLabel
+        helperBannerAction = action
+        helperBannerRoot.visibility = View.VISIBLE
+    }
+
+    private fun hideHelperBanner(dismiss: Boolean = false) {
+        if (!::helperBannerRoot.isInitialized) return
+        if (dismiss) {
+            (helperBannerRoot.tag as? String)?.let { dismissedHelperKeys.add(it) }
+        }
+        helperBannerRoot.visibility = View.GONE
+        helperBannerAction = null
+    }
+
+    private fun getSystemWebViewMajorVersion(): Int? {
+        return runCatching {
+            val ver = WebViewCompat.getCurrentWebViewPackage(applicationContext)?.versionName ?: return@runCatching null
+            ver.substringBefore('.').toIntOrNull()
+        }.getOrNull()
+    }
+
+    private fun checkSessionHelperPrompts(view: WebView, spec: AndroidAccountSessionSpec, url: String?) {
+        val lowerUrl = url?.lowercase().orEmpty()
+        val entryLower = spec.entryUrl.lowercase()
+        val isClaude = lowerUrl.contains("claude.ai") || entryLower.contains("claude.ai")
+        val isGemini = lowerUrl.contains("gemini.google.com") || entryLower.contains("gemini.google.com")
+        val isMuse = lowerUrl.contains("muse.ai") || entryLower.contains("muse.ai")
+
+        if (isClaude) {
+            val wvMajor = getSystemWebViewMajorVersion()
+            if (wvMajor != null && wvMajor < 109) {
+                showHelperBanner(
+                    key = "claude_old_wv_${spec.uuid}",
+                    text = AccountSessionLanguage.localized(
+                        "Android System WebView ($wvMajor) is outdated for Claude. Update it to fix login.",
+                        "Claude-এর জন্য Android WebView ($wvMajor) পুরনো। লগইন ঠিক করতে আপডেট করুন।",
+                    ),
+                    actionLabel = AccountSessionLanguage.localized("Update", "আপডেট"),
+                    action = { openWebViewUpdateStore() },
+                )
+                return
+            }
+            view.evaluateJavascript(
+                "(function(){try{var t=(document.body&&document.body.innerText||'').toLowerCase();return t.indexOf('browser is out of date')!==-1;}catch(_){return false;}})()"
+            ) { res ->
+                if (res == "true" && currentSpec === spec && !isFinishing && !isDestroyed) {
+                    showHelperBanner(
+                        key = "claude_out_of_date_${spec.uuid}",
+                        text = AccountSessionLanguage.localized(
+                            "Claude needs a newer Android System WebView. Tap Update to install it from Play Store.",
+                            "Claude-এর জন্য নতুন Android System WebView লাগবে। আপডেট বাটনে চাপুন।",
+                        ),
+                        actionLabel = AccountSessionLanguage.localized("Update", "আপডেট"),
+                        action = { openWebViewUpdateStore() },
+                    )
+                }
+            }
+        }
+
+        if (isGemini) {
+            uiHandler.postDelayed({
+                if (currentSpec !== spec || view !== mainWebView || isFinishing || isDestroyed) return@postDelayed
+                view.evaluateJavascript(
+                    "(function(){try{var t=(document.body&&document.body.innerText||'');return (t.indexOf('Something went wrong')!==-1 && t.indexOf('Try again later')!==-1) || t.trim().length===0;}catch(_){return false;}})()"
+                ) { res ->
+                    if (res == "true" && currentSpec === spec && !isFinishing && !isDestroyed) {
+                        showHelperBanner(
+                            key = "gemini_relogin_${spec.uuid}",
+                            text = AccountSessionLanguage.localized(
+                                "Gemini session needs refresh. Tap Re-login to sign back in cleanly.",
+                                "Gemini সেশন রিফ্রেশ করা দরকার। আবার লগইন করতে Re-login চাপুন।",
+                            ),
+                            actionLabel = AccountSessionLanguage.localized("Re-login", "পুনরায় লগইন"),
+                            action = {
+                                hideHelperBanner(dismiss = false)
+                                flushActiveProfileCookies(view)
+                                view.loadUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fgemini.google.com%2Fapp")
+                            },
+                        )
+                    }
+                }
+            }, 1500L)
+        }
+
+        if (isMuse) {
+            uiHandler.postDelayed({
+                if (currentSpec !== spec || view !== mainWebView || isFinishing || isDestroyed) return@postDelayed
+                view.evaluateJavascript(
+                    "(function(){try{var p=(location.pathname||'').toLowerCase();var t=(document.body&&document.body.innerText||'').toLowerCase();return p.indexOf('login')!==-1||p.indexOf('signin')!==-1||p.indexOf('wait')!==-1||t.indexOf('waitlist')!==-1||t.indexOf('waiting list')!==-1||t.indexOf('not available in your country')!==-1||t.indexOf('log in to muse')!==-1||t.indexOf('continue with email')!==-1;}catch(_){return false;}})()"
+                ) { res ->
+                    if (res == "true" && currentSpec === spec && !isFinishing && !isDestroyed) {
+                        showHelperBanner(
+                            key = "muse_tip_${spec.uuid}",
+                            text = AccountSessionLanguage.localized(
+                                "Tip: Stuck on Waiting List? Try Email+OTP login or Proton VPN (Japan) / per-account Proxy.",
+                                "টিপস: Waiting List দেখালে Email+OTP বা Proton VPN (Japan) / প্রক্সি ব্যবহার করুন।",
+                            ),
+                            actionLabel = AccountSessionLanguage.localized("Refresh", "রিফ্রেশ"),
+                            action = { view.reload() },
+                        )
+                    }
+                }
+            }, 1200L)
+        }
     }
 
     override fun onDestroy() {
@@ -1602,6 +1797,57 @@ class AccountWebActivity : AppCompatActivity() {
         topBar.addView(desktopModeBtn)
         topBar.addView(refreshBtn)
 
+        helperBannerRoot = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#EEF2FF"))
+            setPadding(dp(12), dp(8), dp(8), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+
+        helperBannerText = TextView(this).apply {
+            text = ""
+            setTextColor(Color.parseColor("#1E3A8A"))
+            textSize = 12f
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f,
+            )
+        }
+
+        helperBannerActionBtn = Button(this).apply {
+            text = ""
+            textSize = 12f
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setOnClickListener {
+                helperBannerAction?.invoke()
+            }
+        }
+
+        val closeHelperBtn = Button(this).apply {
+            text = "✕"
+            textSize = 12f
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setOnClickListener { hideHelperBanner(dismiss = true) }
+        }
+
+        helperBannerRoot.addView(helperBannerText)
+        helperBannerRoot.addView(helperBannerActionBtn)
+        helperBannerRoot.addView(closeHelperBtn)
+
         val contentFrame = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1628,6 +1874,7 @@ class AccountWebActivity : AppCompatActivity() {
         contentFrame.addView(loadingView)
         contentFrame.addView(mainWebContainer)
         column.addView(topBar)
+        column.addView(helperBannerRoot)
         column.addView(contentFrame)
 
         popupOverlayRoot = LinearLayout(this).apply {
@@ -1803,15 +2050,22 @@ class AccountWebActivity : AppCompatActivity() {
         WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
 
     private fun buildVaultUrls(spec: AndroidAccountSessionSpec): List<String> {
-        val urls = ArrayList<String>(1 + spec.allowedHosts.size)
+        val urls = LinkedHashSet<String>()
         urls.add(spec.entryUrl)
+        val lowerEntry = spec.entryUrl.lowercase()
+        if (lowerEntry.contains("gemini.google.com") || lowerEntry.contains("google.com")) {
+            urls.add("https://gemini.google.com/")
+            urls.add("https://accounts.google.com/")
+            urls.add("https://google.com/")
+            urls.add("https://myaccount.google.com/")
+        }
         for (h in spec.allowedHosts) {
             val clean = h.trim().trimStart('.').lowercase()
             if (clean.isNotEmpty() && !clean.startsWith("*")) {
                 urls.add("https://$clean/")
             }
         }
-        return urls
+        return urls.toList()
     }
 
     private fun snapshotLegacyVaultIfNeeded(spec: AndroidAccountSessionSpec?, currentUrl: String? = null) {
@@ -1911,6 +2165,10 @@ class AccountWebActivity : AppCompatActivity() {
                         return true
                     }
                     val scheme = request.url?.scheme?.lowercase() ?: ""
+                    if (scheme in setOf("mailto", "tel") && request.hasGesture()) {
+                        openExternalUrlInSystemBrowser(request.url.toString())
+                        return true
+                    }
                     if (scheme !in setOf("http", "https", "about", "blob", "data")) {
                         return true
                     }
@@ -1963,9 +2221,11 @@ class AccountWebActivity : AppCompatActivity() {
                         view.evaluateJavascript(DESKTOP_VIEWPORT_SCRIPT, null)
                     }
                     snapshotLegacyVaultIfNeeded(spec, url)
+                    flushActiveProfileCookies(view)
                     spec.desktopBridgeScript?.takeIf { it.isNotBlank() }?.let { bridgeJs ->
                         view.evaluateJavascript(bridgeJs, null)
                     }
+                    checkSessionHelperPrompts(view, spec, url)
                     val runnable = identityProbeRunnable
                     if (runnable != null && mainInputEnabled &&
                         lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
@@ -2216,6 +2476,10 @@ class AccountWebActivity : AppCompatActivity() {
                     return true
                 }
                 val scheme = request.url?.scheme?.lowercase() ?: ""
+                if (scheme in setOf("mailto", "tel") && request.hasGesture()) {
+                    openExternalUrlInSystemBrowser(request.url.toString())
+                    return true
+                }
                 if (scheme !in setOf("http", "https", "about", "blob", "data")) {
                     return true
                 }
@@ -2598,6 +2862,8 @@ class AccountWebActivity : AppCompatActivity() {
         val spec = currentSpec
         val view = mainWebView
         snapshotLegacyVaultIfNeeded(spec, view?.url)
+        flushActiveProfileCookies(view)
+        flushActiveProfileCookies(popupWebView)
         val retain = keepPage && supportsMultiProfile() && spec?.proxyUrl.isNullOrBlank() && mainInputEnabled &&
             popupWebView == null && committedAuthority != null &&
             view?.url?.let(Uri::parse)?.encodedAuthority == committedAuthority
@@ -2735,6 +3001,16 @@ class AccountWebActivity : AppCompatActivity() {
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            }
+            if (WebViewFeature.isFeatureSupported("REQUESTED_WITH_HEADER_ALLOW_LIST")) {
+                runCatching {
+                    val method = WebSettingsCompat::class.java.getMethod(
+                        "setRequestedWithHeaderOriginAllowList",
+                        WebSettings::class.java,
+                        Set::class.java,
+                    )
+                    method.invoke(null, wv.settings, emptySet<String>())
+                }
             }
             applyDesktopModeToWebView(wv, currentDesktopMode)
             if (!isPopup && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
@@ -2882,8 +3158,10 @@ class AccountWebActivity : AppCompatActivity() {
             return false
         }
         if (raw.startsWith("blob:", ignoreCase = true)) {
-            val innerUri = runCatching { Uri.parse(raw.substring(5)) }.getOrNull()
-            val allowed = AccountSessionCoordinator.hostMatchesAllowed(innerUri, spec.allowedHosts)
+            val innerRaw = raw.substring(5)
+            val isNullOrigin = innerRaw.startsWith("null/", ignoreCase = true)
+            val innerUri = if (isNullOrigin) null else runCatching { Uri.parse(innerRaw) }.getOrNull()
+            val allowed = isNullOrigin || AccountSessionCoordinator.hostMatchesAllowed(innerUri, spec.allowedHosts)
             if (allowed) {
                 handleDownloadRequest(view, spec, raw, null, null, null, isPopup)
             } else if (isPopup) {
@@ -2920,8 +3198,14 @@ class AccountWebActivity : AppCompatActivity() {
                 mimeType = null,
                 isPopup = isPopup,
                 probeAttachment = probeAttachment,
+                openExternallyIfNotDownload = probeAttachment && (request.hasGesture() || isPopup),
             )
             return true
+        }
+        if (!allowed && (request.hasGesture() || isPopup) &&
+            (uri.scheme.equals("https", ignoreCase = true) || uri.scheme.equals("http", ignoreCase = true))
+        ) {
+            openExternalUrlInSystemBrowser(raw)
         }
         if (!allowed && isPopup) {
             destroyPopupWebView()
@@ -2938,6 +3222,7 @@ class AccountWebActivity : AppCompatActivity() {
         mimeType: String?,
         isPopup: Boolean,
         probeAttachment: Boolean = false,
+        openExternallyIfNotDownload: Boolean = false,
     ) {
         if (url.isNullOrBlank()) return
         if (currentSpec !== spec || !AccountSessionCoordinator.isCurrent(spec.switchSeq, spec.viewInstanceId)) {
@@ -2981,6 +3266,7 @@ class AccountWebActivity : AppCompatActivity() {
                     refererUrl = refererUrl,
                     profileCookieManager = profileCookies,
                     probeAttachment = probeAttachment,
+                    openExternallyIfNotDownload = openExternallyIfNotDownload,
                 )
             }
             else -> {
@@ -3023,6 +3309,7 @@ class AccountWebActivity : AppCompatActivity() {
         refererUrl: String?,
         profileCookieManager: android.webkit.CookieManager?,
         probeAttachment: Boolean,
+        openExternallyIfNotDownload: Boolean = false,
     ) {
         if (!probeAttachment) {
             showDownloadStatus(
@@ -3059,10 +3346,11 @@ class AccountWebActivity : AppCompatActivity() {
                         requestMethod = "GET"
                         instanceFollowRedirects = false
                         if (userAgent.isNotEmpty()) setRequestProperty("User-Agent", userAgent)
+                        // profileCookieManager.getCookie scopes cookies strictly to currentUrl's domain
+                        profileCookieManager?.getCookie(currentUrl.toString())
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let { setRequestProperty("Cookie", it) }
                         if (isSameSiteOrAllowedHost(initialParsed.host, currentUrl.host, spec.allowedHosts)) {
-                            profileCookieManager?.getCookie(currentUrl.toString())
-                                ?.takeIf { it.isNotEmpty() }
-                                ?.let { setRequestProperty("Cookie", it) }
                             if (!refererUrl.isNullOrBlank() &&
                                 isSameSiteOrAllowedHost(initialParsed.host, Uri.parse(refererUrl).host, spec.allowedHosts)
                             ) {
@@ -3091,11 +3379,20 @@ class AccountWebActivity : AppCompatActivity() {
                 val response = conn ?: throw IllegalStateException(AccountSessionLanguage.text("下载重定向次数过多", "Too many download redirects"))
                 val status = response.responseCode
                 if (status !in 200..299) {
+                    if (probeAttachment && openExternallyIfNotDownload) {
+                        uiHandler.post {
+                            if (activeSessionGeneration.get() == sessionGen) {
+                                openExternalUrlInSystemBrowser(rawUrl)
+                            }
+                        }
+                        return@execute
+                    }
                     throw IllegalStateException(AccountSessionLanguage.text("服务器返回错误状态（HTTP $status）", "Server error (HTTP $status)"))
                 }
                 val contentDisp = response.getHeaderField("Content-Disposition")
                 val serverMime = response.contentType ?: declaredMime
                 val cleanServerMime = serverMime?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+                val isAttachmentDisp = contentDisp?.substringBefore(';')?.trim().equals("attachment", ignoreCase = true)
                 val isDownloadableMime = cleanServerMime.startsWith("image/") ||
                     cleanServerMime.startsWith("video/") ||
                     cleanServerMime.startsWith("audio/") ||
@@ -3104,14 +3401,29 @@ class AccountWebActivity : AppCompatActivity() {
                     cleanServerMime == "application/zip" ||
                     cleanServerMime == "application/x-zip-compressed" ||
                     cleanServerMime == "application/gzip" ||
+                    cleanServerMime == "application/x-tar" ||
+                    cleanServerMime == "application/x-7z-compressed" ||
+                    cleanServerMime == "application/x-rar-compressed" ||
                     cleanServerMime == "application/msword" ||
+                    cleanServerMime == "application/json" ||
+                    cleanServerMime == "application/xml" ||
+                    cleanServerMime == "application/rtf" ||
+                    cleanServerMime == "application/javascript" ||
                     cleanServerMime.startsWith("application/vnd.") ||
                     cleanServerMime == "text/csv" ||
-                    cleanServerMime == "text/markdown"
-                if (probeAttachment &&
-                    !contentDisp?.substringBefore(';')?.trim().equals("attachment", ignoreCase = true) &&
-                    !isDownloadableMime
-                ) {
+                    cleanServerMime == "text/markdown" ||
+                    cleanServerMime == "text/plain" ||
+                    cleanServerMime == "text/xml" ||
+                    cleanServerMime == "text/javascript" ||
+                    cleanServerMime == "text/x-python"
+                if (probeAttachment && !isAttachmentDisp && !isDownloadableMime) {
+                    if (openExternallyIfNotDownload) {
+                        uiHandler.post {
+                            if (activeSessionGeneration.get() == sessionGen) {
+                                openExternalUrlInSystemBrowser(rawUrl)
+                            }
+                        }
+                    }
                     return@execute
                 }
                 val rawName = parseContentDispositionFilename(contentDisp)
@@ -3119,26 +3431,49 @@ class AccountWebActivity : AppCompatActivity() {
                     ?: initialName
                 val finalName = sanitizeDownloadFilename(rawName, serverMime)
                 val finalMime = resolveMimeType(finalName, serverMime)
+                val totalLen = response.contentLengthLong
                 confirmedDownload = true
-                if (probeAttachment) {
-                    uiHandler.post {
-                        if (activeSessionGeneration.get() == sessionGen) {
-                            showDownloadStatus(
-                                AccountSessionLanguage.text("正在下载：$finalName…", "Downloading $finalName…"),
-                                canOpen = false, showDir = false, isError = false, autoHide = false,
-                            )
-                        }
+                uiHandler.post {
+                    if (activeSessionGeneration.get() == sessionGen) {
+                        showDownloadStatus(
+                            AccountSessionLanguage.text("正在下载：$finalName…", "Downloading $finalName…"),
+                            canOpen = false, showDir = false, isError = false, autoHide = false,
+                        )
                     }
                 }
+                var lastProgressAt = 0L
                 val saved = response.inputStream.use { input ->
                     AndroidDownloads.save(applicationContext, finalName, finalMime) { out ->
-                        copyStreamWithCheck(input, out, sessionGen)
+                        copyStreamWithCheck(input, out, sessionGen) { written ->
+                            val now = System.currentTimeMillis()
+                            if (now - lastProgressAt >= 250L) {
+                                lastProgressAt = now
+                                val mb = written / (1024.0 * 1024.0)
+                                val label = if (totalLen > 0L) {
+                                    val totMb = totalLen / (1024.0 * 1024.0)
+                                    String.format(java.util.Locale.US, "Downloading %s (%.1f / %.1f MB)…", finalName, mb, totMb)
+                                } else {
+                                    String.format(java.util.Locale.US, "Downloading %s (%.1f MB)…", finalName, mb)
+                                }
+                                uiHandler.post {
+                                    if (activeSessionGeneration.get() == sessionGen) {
+                                        showDownloadStatus(label, canOpen = false, showDir = false, isError = false, autoHide = false)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 onDownloadCompleted(sessionGen, saved)
             } catch (t: Throwable) {
                 if (confirmedDownload) {
                     onDownloadFailed(sessionGen, t.message ?: AccountSessionLanguage.text("网络下载失败", "Network download failed"))
+                } else if (probeAttachment && openExternallyIfNotDownload) {
+                    uiHandler.post {
+                        if (activeSessionGeneration.get() == sessionGen) {
+                            openExternalUrlInSystemBrowser(rawUrl)
+                        }
+                    }
                 }
             } finally {
                 conn?.disconnect()
@@ -3567,8 +3902,14 @@ class AccountWebActivity : AppCompatActivity() {
         }
     }
 
-    private fun copyStreamWithCheck(input: InputStream, output: OutputStream, sessionGen: Long) {
+    private fun copyStreamWithCheck(
+        input: InputStream,
+        output: OutputStream,
+        sessionGen: Long,
+        onProgress: ((Long) -> Unit)? = null,
+    ) {
         val buf = ByteArray(16 * 1024)
+        var totalWritten = 0L
         while (true) {
             if (Thread.currentThread().isInterrupted || sessionGen != activeSessionGeneration.get()) {
                 throw InterruptedException(AccountSessionLanguage.text("会话已切换", "Session switched"))
@@ -3576,6 +3917,8 @@ class AccountWebActivity : AppCompatActivity() {
             val n = input.read(buf)
             if (n <= 0) break
             output.write(buf, 0, n)
+            totalWritten += n.toLong()
+            onProgress?.invoke(totalWritten)
         }
         output.flush()
     }

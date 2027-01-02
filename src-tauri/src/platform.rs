@@ -157,7 +157,7 @@ pub fn shutdown_prevent_sleep() {
 pub fn open_external_browser(url: &str) -> Result<(), String> {
   let clean = url.trim();
   if clean.is_empty() {
-    return Err("目标链接为空".to_string());
+    return Err("Target URL is empty".to_string());
   }
   #[cfg(target_os = "macos")]
   {
@@ -184,15 +184,15 @@ pub fn open_external_browser(url: &str) -> Result<(), String> {
         }
         let err = String::from_utf8_lossy(&o.stderr).trim().to_string();
         return Err(if err.is_empty() {
-          format!("打开系统浏览器失败 (exit {})", o.status)
+          format!("Failed to open system browser (exit {})", o.status)
         } else {
-          format!("打开系统浏览器失败: {err}")
+          format!("Failed to open system browser: {err}")
         });
       }
       Err(_) => {}
     }
   }
-  open::that_detached(clean).map_err(|e| format!("打开系统浏览器失败: {e}"))
+  open::that_detached(clean).map_err(|e| format!("Failed to open system browser: {e}"))
 }
 
 pub const SUPPORTS_ACCOUNT_PROXY: bool = true;
@@ -203,7 +203,7 @@ pub fn parse_account_timezone(raw: &str) -> Result<Option<String>, String> {
     return Ok(None);
   }
   let invalid = || {
-    "时区格式无效，请使用 IANA 时区名称（例如 America/New_York、Asia/Tokyo）".to_string()
+    "Invalid timezone format — use an IANA timezone name (e.g., America/New_York, Asia/Tokyo)".to_string()
   };
   if trimmed.len() > 64
     || !trimmed
@@ -489,9 +489,9 @@ pub fn parse_account_proxy(raw: &str) -> Result<Option<url::Url>, String> {
     return Ok(None);
   }
   if !SUPPORTS_ACCOUNT_PROXY {
-    return Err("当前平台不支持账号代理".to_string());
+    return Err("Per-account proxy is not supported on this platform".to_string());
   }
-  let invalid = || "请输入有效的代理地址（http://、https:// 或 socks5://，支持 user:pass@主机:端口）".to_string();
+  let invalid = || "Enter a valid proxy URL (http://, https://, or socks5://, optional user:pass@host:port)".to_string();
   if raw.bytes().any(|byte| byte.is_ascii_whitespace()) {
     return Err(invalid());
   }
@@ -764,7 +764,7 @@ fn check_windows_proxy_arguments(args: &str, source: &str) -> Result<(), String>
   let mut count = 0;
   let argv = unsafe { CommandLineToArgvW(&command, &mut count) };
   if argv.is_null() {
-    return Err(format!("无法核对 Windows WebView2 启动参数（{source}），已阻止打开账号"));
+    return Err(format!("Could not verify Windows WebView2 launch flags ({source}); account opening blocked"));
   }
   let conflicts = unsafe { std::slice::from_raw_parts(argv, count as usize) }
     .iter()
@@ -783,7 +783,7 @@ fn check_windows_proxy_arguments(args: &str, source: &str) -> Result<(), String>
   unsafe { LocalFree(Some(HLOCAL(argv.cast()))) };
   if conflicts {
     return Err(format!(
-      "Windows WebView2 启动参数（{source}）可能覆盖账号代理，已阻止打开账号"
+      "Windows WebView2 launch flags ({source}) may override account proxy; blocked"
     ));
   }
   Ok(())
@@ -812,8 +812,8 @@ fn check_windows_proxy_overrides(app_id: &str) -> Result<(), String> {
     }
   }
 
-  let exe = std::env::current_exe().map_err(|err| format!("无法核对 Windows 应用名称: {err}"))?;
-  let exe_name = exe.file_name().ok_or_else(|| "无法核对 Windows 应用名称".to_string())?;
+  let exe = std::env::current_exe().map_err(|err| format!("Could not verify Windows app name: {err}"))?;
+  let exe_name = exe.file_name().ok_or_else(|| "Could not verify Windows app name".to_string())?;
   let explicit_id = unsafe { GetCurrentProcessExplicitAppUserModelID() }
     .ok()
     .map(|id| HSTRING::from(webview2_com::take_pwstr(id)));
@@ -840,7 +840,7 @@ fn check_windows_proxy_overrides(app_id: &str) -> Result<(), String> {
       let source = format!("{hive}\\{POLICY_KEY}\\{name}");
       result
         .ok()
-        .map_err(|err| format!("无法核对 Windows WebView2 启动参数（{source}）: {err}"))?;
+        .map_err(|err| format!("Could not verify Windows WebView2 launch flags ({source}): {err}"))?;
       let args = String::from_utf16_lossy(&buffer[..size as usize / size_of::<u16>()]);
       check_windows_proxy_arguments(args.trim_end_matches('\0'), &source)?;
     }
@@ -900,7 +900,7 @@ pub async fn create_windows_account_webview(
       }
       Err(error) if windows_webview_options_in_use(&error) => {
         if tokio::time::Instant::now() >= deadline {
-          return Err("该账号的旧 WebView2 会话尚未退出，请稍后重新打开账号".to_string());
+          return Err("Previous WebView2 session for this account is still closing; retry shortly".to_string());
         }
         let exit = profile.browser_exit.lock().unwrap().as_ref()
           .filter(|(_, receiver)| !*receiver.borrow() && receiver.has_changed().is_ok())
@@ -914,7 +914,7 @@ pub async fn create_windows_account_webview(
           tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         }
       }
-      Err(error) => return Err(format!("创建独立账号视图失败: {error}")),
+      Err(error) => return Err(format!("Failed to create isolated account view: {error}")),
     }
   }
 }
@@ -1023,11 +1023,11 @@ pub async fn on_windows_navigation_completed(
       });
       let _ = sender.send(result);
     })
-    .map_err(|err| format!("访问 Windows WebView2 失败: {err}"))?;
+    .map_err(|err| format!("Failed to access Windows WebView2: {err}"))?;
   receiver
     .await
-    .map_err(|_| "注册 Windows WebView2 导航事件中断".to_string())?
-    .map_err(|err| format!("注册 Windows WebView2 导航事件失败: {err}"))
+    .map_err(|_| "Windows WebView2 navigation event registration interrupted".to_string())?
+    .map_err(|err| format!("Failed to register Windows WebView2 navigation event: {err}"))
 }
 
 #[cfg(target_os = "macos")]
@@ -1041,7 +1041,7 @@ unsafe fn apply_macos_proxy_to_wkwebview(
   let store = view.configuration().websiteDataStore();
   let responds: Bool = objc2::msg_send![&*store, respondsToSelector: objc2::sel!(setProxyConfigurations:)];
   if !responds.as_bool() {
-    return Err("当前 macOS 系统版本的 WebKit 不支持按账号隔离代理配置".to_string());
+    return Err("This macOS WebKit version does not support per-account proxy isolation".to_string());
   }
   let configurations = proxy_url
     .map(create_http_connect_proxy)
@@ -1067,17 +1067,17 @@ pub async fn configure_desktop_proxy(
     .with_webview(move |platform_view| unsafe {
       let raw = platform_view.inner();
       if raw.is_null() {
-        let _ = sender.send(Err("macOS WebView 已释放".to_string()));
+        let _ = sender.send(Err("macOS WebView was released".to_string()));
         return;
       }
       let view: &WKWebView = &*raw.cast();
       let result = apply_macos_proxy_to_wkwebview(view, resolved_proxy.as_ref());
       let _ = sender.send(result);
     })
-    .map_err(|err| format!("访问 macOS WebView 失败: {err}"))?;
+    .map_err(|err| format!("Failed to access macOS WebView: {err}"))?;
   receiver
     .await
-    .map_err(|_| "macOS 账号代理配置中断".to_string())?
+    .map_err(|_| "macOS account proxy configuration interrupted".to_string())?
 }
 
 #[cfg(target_os = "macos")]
@@ -1418,7 +1418,7 @@ mod macos_nav_delegate {
     view: &WKWebView,
     on_failed: Option<Box<dyn Fn() + Send + 'static>>,
   ) -> Result<(), String> {
-    let mtm = MainThreadMarker::new().ok_or_else(|| "当前不在 macOS 主线程".to_string())?;
+    let mtm = MainThreadMarker::new().ok_or_else(|| "Not running on macOS main thread".to_string())?;
     let view_ptr = (view as *const WKWebView) as *mut AnyObject;
     let assoc_ptr = objc2::ffi::objc_getAssociatedObject(
       view_ptr,
@@ -2034,17 +2034,17 @@ pub async fn configure_macos_navigation_delegate(
     .with_webview(move |platform_view| unsafe {
       let raw = platform_view.inner();
       if raw.is_null() {
-        let _ = sender.send(Err("macOS WebView 已释放".to_string()));
+        let _ = sender.send(Err("macOS WebView was released".to_string()));
         return;
       }
       let view: &WKWebView = &*raw.cast();
       let result = macos_nav_delegate::attach_macos_nav_delegate(view, on_failed);
       let _ = sender.send(result);
     })
-    .map_err(|err| format!("访问 macOS WebView 失败: {err}"))?;
+    .map_err(|err| format!("Failed to access macOS WebView: {err}"))?;
   receiver
     .await
-    .map_err(|_| "注册 macOS WebView 导航代理中断".to_string())?
+    .map_err(|_| "macOS WebView navigation delegate registration interrupted".to_string())?
 }
 
 #[cfg(target_os = "macos")]
@@ -2079,15 +2079,15 @@ fn create_http_connect_proxy(
     fn nw_proxy_config_set_failover_allowed(proxy: *const NSObject, allowed: bool);
   }
 
-  let host = url.host_str().ok_or_else(|| "缺少代理主机".to_string())?;
+  let host = url.host_str().ok_or_else(|| "Missing proxy host".to_string())?;
   let port = url
     .port_or_known_default()
-    .ok_or_else(|| "缺少代理端口".to_string())?;
-  let host = CString::new(host.trim_matches(['[', ']'])).map_err(|_| "代理主机无效".to_string())?;
-  let port = CString::new(port.to_string()).map_err(|_| "代理端口无效".to_string())?;
+    .ok_or_else(|| "Missing proxy port".to_string())?;
+  let host = CString::new(host.trim_matches(['[', ']'])).map_err(|_| "Invalid proxy host".to_string())?;
+  let port = CString::new(port.to_string()).map_err(|_| "Invalid proxy port".to_string())?;
   unsafe {
     let endpoint = Retained::from_raw(nw_endpoint_create_host(host.as_ptr(), port.as_ptr()))
-      .ok_or_else(|| "无法创建代理端点".to_string())?;
+      .ok_or_else(|| "Failed to create proxy endpoint".to_string())?;
     let proxy = Retained::from_raw(nw_proxy_config_create_http_connect(&*endpoint, std::ptr::null()))
       .ok_or_else(|| "无法创建 HTTP CONNECT 代理配置".to_string())?;
     nw_proxy_config_set_failover_allowed(&*proxy, false);
@@ -2109,7 +2109,7 @@ pub fn verify_desktop_profile_binding(
       .with_webview(move |platform_wv| unsafe {
         let raw = platform_wv.inner();
         if raw.is_null() {
-          let _ = tx.send(Err("macOS WebView 已释放".to_string()));
+          let _ = tx.send(Err("macOS WebView was released".to_string()));
           return;
         }
         let wk: &objc2_web_kit::WKWebView = &*raw.cast();
@@ -4387,7 +4387,7 @@ pub async fn delete_desktop_profile(
   app_data_dir: &Path,
   uuid_str: &str,
 ) -> Result<(), String> {
-  let parsed = Uuid::parse_str(uuid_str).map_err(|e| format!("非法 UUID: {e}"))?;
+  let parsed = Uuid::parse_str(uuid_str).map_err(|e| format!("Invalid UUID: {e}"))?;
 
   #[cfg(target_os = "macos")]
   {
@@ -4408,14 +4408,14 @@ pub async fn delete_desktop_profile(
         let ns_str = NSString::from_str(&uuid_formatted);
         let Some(ns_uuid) = NSUUID::initWithUUIDString(NSUUID::alloc(), &ns_str) else {
           if let Some(sender) = tx_cell.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = sender.send(Err("构造 NSUUID 失败".to_string()));
+            let _ = sender.send(Err("Failed to construct NSUUID".to_string()));
           }
           return;
         };
 
         let Some(mtm) = objc2::MainThreadMarker::new() else {
           if let Some(sender) = tx_cell.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = sender.send(Err("当前不在 macOS 主线程".to_string()));
+            let _ = sender.send(Err("Not running on macOS main thread".to_string()));
           }
           return;
         };
@@ -5045,7 +5045,7 @@ pub async fn authenticate_macos_web_session(
     .run_on_main_thread(move || {
       let Some(mtm) = MainThreadMarker::new() else {
         if let Some(s) = tx_cell.lock().unwrap().take() {
-          let _ = s.send(Err("当前不在 macOS 主线程".to_string()));
+          let _ = s.send(Err("Not running on macOS main thread".to_string()));
         }
         return;
       };

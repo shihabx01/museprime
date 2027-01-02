@@ -154,7 +154,7 @@ fn builtin_web_provider(id: &str, name: &str, entry: &str, allowed_hosts: &[&str
       name: name.to_string(),
       short_name: name.to_string(),
       enabled: true,
-      status_text: "网页隔离".to_string(),
+      status_text: "Isolated Web".to_string(),
       entry_url: entry.to_string(),
       homepage_url: entry.to_string(),
       callback_origins: vec![entry_url.origin().ascii_serialization()],
@@ -346,6 +346,7 @@ pub fn classify_top_level_url(spec: &ProviderSpec, url: &Url, allow_blank: bool)
   if raw == "about:srcdoc"
     || raw.starts_with("blob:https://")
     || raw.starts_with("blob:null/")
+    || raw.starts_with("data:")
   {
     return NavigationDecision::AllowBlank;
   }

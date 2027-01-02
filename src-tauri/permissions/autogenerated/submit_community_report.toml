@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-submit-community-report"
+description = "Enables the submit_community_report command without any pre-configured scope."
+commands.allow = ["submit_community_report"]
+
+[[permission]]
+identifier = "deny-submit-community-report"
+description = "Denies the submit_community_report command without any pre-configured scope."
+commands.deny = ["submit_community_report"]

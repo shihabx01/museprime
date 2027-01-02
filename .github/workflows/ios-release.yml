@@ -303,6 +303,7 @@ jobs:
           if [ ! -f "altstore.json" ] || [ ! -f "$IPA" ]; then
             exit 0
           fi
+          python3 scripts/update-latest-manifest.py "$TAG" "$REPO" ios "$IPA" || true
           python3 - "$VER" "$TAG" "$REPO" "$IPA" <<'PY'
           import datetime, json, pathlib, sys
           ver, tag, repo, ipa_path = sys.argv[1:5]

@@ -175,6 +175,7 @@ jobs:
               gh release edit "$TAG" --notes-file updated_body.md
             fi
             echo "Attached macOS Universal DMG to GitHub Release $TAG"
+            python3 scripts/update-latest-manifest.py "$TAG" "${{ github.repository }}" macos "$DMG" || true
           else
             echo "::warning::Release $TAG does not exist yet — macOS DMG uploaded as workflow artifact only."
           fi

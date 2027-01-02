@@ -9,23 +9,19 @@ import WebKit
 enum AccountSessionLanguage {
   private static let prefKey = "maam_ui_english"
   static var english: Bool = {
-    if UserDefaults.standard.object(forKey: prefKey) != nil {
-      return UserDefaults.standard.bool(forKey: prefKey)
-    }
-    return Locale.preferredLanguages.first?.hasPrefix("zh") != true
+    return true
   }()
 
   static func setEnglish(_ value: Bool) {
-    self.english = value
-    UserDefaults.standard.set(value, forKey: prefKey)
+    self.english = true
+    UserDefaults.standard.set(true, forKey: prefKey)
   }
 
   static func text(_ chinese: String, _ english: String) -> String {
-    return self.english ? english : chinese
+    return english
   }
 
   static func localizeTitle(_ raw: String) -> String {
-    guard self.english else { return raw }
     return raw
       .replacingOccurrences(of: "小豆 · 豆包", with: "Xiaodou · Doubao")
       .replacingOccurrences(of: "小豆", with: "Xiaodou")
@@ -35,6 +31,7 @@ enum AccountSessionLanguage {
 
 private struct UiLanguageArgs: Decodable {
   let english: Bool
+  let lang: String?
 }
 
 private struct SubscribeEventsArgs: Decodable {
@@ -672,6 +669,35 @@ public class AccountSessionPlugin: Plugin {
       }
     } catch {
       invoke.reject(AccountSessionLanguage.text("删除资料参数无效", "Invalid delete-profile arguments"))
+    }
+  }
+
+  @objc public func resetAllProfiles(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      let group = DispatchGroup()
+      let dataTypes = WKWebsiteDataStore.allWebsiteDataTypes()
+      if #available(iOS 17.0, *) {
+        group.enter()
+        WKWebsiteDataStore.fetchAllDataStoreIdentifiers { uuids in
+          for uuid in uuids {
+            group.enter()
+            WKWebsiteDataStore.remove(forIdentifier: uuid) { _ in
+              group.leave()
+            }
+          }
+          group.leave()
+        }
+      }
+      group.enter()
+      WKWebsiteDataStore.default().removeData(ofTypes: dataTypes, modifiedSince: Date.distantPast) {
+        group.leave()
+      }
+      group.notify(queue: .main) {
+        if #available(iOS 17.0, *) {
+          // Best-effort clear of any legacy cookie vault profiles
+        }
+        invoke.resolve()
+      }
     }
   }
 

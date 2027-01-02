@@ -1,35 +1,47 @@
 import { english } from "./locales/en";
+import { bangla } from "./locales/bn";
 
-export type AppLanguage = "zh-CN" | "en";
+export type AppLanguage = "en" | "bn";
 
 const LANGUAGE_STORAGE_KEY = "maam_language";
 const translations: Readonly<Record<string, string>> = english;
+const bnTranslations: Readonly<Record<string, string>> = bangla;
 
 function loadLanguage(): AppLanguage {
   try {
     const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (saved === "zh-CN" || saved === "en") return saved;
+    if (saved === "bn") return "bn";
+    if (saved === "en") return "en";
+    if (saved === "zh-CN") {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, "en");
+      return "en";
+    }
   } catch {
   }
-  return /^zh(?:-|$)/i.test(navigator.language) ? "zh-CN" : "en";
+  return "en";
 }
 
-let language = loadLanguage();
+let language: AppLanguage = loadLanguage();
 document.documentElement.lang = language;
-document.title = language === "en" ? "MusePrime · AI Account Manager" : "MusePrime";
+document.title = language === "bn" ? "MusePrime · এআই অ্যাকাউন্ট ম্যানেজার" : "MusePrime · AI Account Manager";
 
 export function getLanguage(): AppLanguage {
   return language;
 }
 
 export function setLanguage(next: AppLanguage): void {
-  language = next;
-  document.documentElement.lang = next;
-  document.title = next === "en" ? "MusePrime · AI Account Manager" : "MusePrime";
+  const safe: AppLanguage = next === "bn" ? "bn" : "en";
+  language = safe;
+  document.documentElement.lang = safe;
+  document.title = safe === "bn" ? "MusePrime · এআই অ্যাকাউন্ট ম্যানেজার" : "MusePrime · AI Account Manager";
   try {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, safe);
   } catch {
   }
+}
+
+export function tr(en: string, bn: string): string {
+  return language === "bn" ? bn : en;
 }
 
 export function escapeHtml(value: string): string {
@@ -50,14 +62,22 @@ function interpolate(message: string, values: MessageValue[]): string {
   );
 }
 
+function lookupMessage(source: string): string {
+  if (language === "bn" && Object.hasOwn(bnTranslations, source)) {
+    return bnTranslations[source];
+  }
+  if (Object.hasOwn(translations, source)) {
+    return translations[source];
+  }
+  return source;
+}
+
 export function t(source: string, ...values: MessageValue[]): string {
-  const message = language === "en" && Object.hasOwn(translations, source) ? translations[source] : source;
-  return interpolate(message, values);
+  return interpolate(lookupMessage(source), values);
 }
 
 export function tHtml(source: string, ...values: MessageValue[]): string {
-  const message = language === "en" && Object.hasOwn(translations, source) ? escapeHtml(translations[source]) : source;
-  return interpolate(message, values);
+  return interpolate(escapeHtml(lookupMessage(source)), values);
 }
 
 const CJK_RE = /[\u4e00-\u9fff]/;
@@ -516,10 +536,13 @@ const BACKEND_PATTERN_RULES: ReadonlyArray<readonly [RegExp, (...args: string[])
 ];
 
 export function tBackend(source: string): string {
-  if (language !== "en" || !source || !CJK_RE.test(source)) {
+  if (!source || !CJK_RE.test(source)) {
     return source;
   }
   const trimmed = source.trim();
+  if (language === "bn" && Object.hasOwn(bnTranslations, trimmed)) {
+    return bnTranslations[trimmed];
+  }
   if (Object.hasOwn(translations, trimmed)) {
     return translations[trimmed];
   }

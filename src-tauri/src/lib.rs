@@ -175,7 +175,7 @@ async fn copy_account_cookie(
   uuid: String,
 ) -> Result<(), String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以复制 Cookie".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.copy_account_cookie(&app, &provider_id, &uuid).await
 }
@@ -190,7 +190,7 @@ async fn import_account_cookies(
   raw_cookies: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以导入 Cookie".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .import_account_cookies(&app, &provider_id, &uuid, &raw_cookies)
@@ -205,7 +205,7 @@ async fn start_cue_browser_login(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以发起 Cue 登录".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.start_cue_browser_login(&app, &uuid).await
 }
@@ -219,7 +219,7 @@ async fn import_cue_token_or_cookies(
   raw_input: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以导入 Cue 凭据".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.import_cue_token_or_cookies(&app, &uuid, &raw_input).await
 }
@@ -300,7 +300,7 @@ async fn start_xiaodou_qr_login(
   uuid: String,
 ) -> Result<session_manager::XiaodouQrStartResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以发起小豆扫码登录".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.start_xiaodou_qr_login(&uuid).await
 }
@@ -314,7 +314,7 @@ async fn poll_xiaodou_qr_login(
   token: String,
 ) -> Result<session_manager::XiaodouQrPollResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以轮询小豆扫码状态".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.poll_xiaodou_qr_login(&app, &uuid, &token).await
 }
@@ -327,7 +327,7 @@ async fn logout_xiaodou_account(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以退出小豆账号".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.logout_xiaodou_account(&app, &uuid).await
 }
@@ -340,7 +340,7 @@ async fn start_dot_browser_login(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以发起 ChatGPT Dot 授权登录".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.start_dot_browser_login(&app, &uuid).await
 }
@@ -353,7 +353,7 @@ async fn cancel_dot_browser_login(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以取消 ChatGPT Dot 登录等待".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.cancel_dot_browser_login(&app, &uuid).await
 }
@@ -367,7 +367,7 @@ async fn complete_dot_oauth_callback(
   input: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以导入 ChatGPT Dot 授权凭据".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.complete_dot_oauth_callback(&app, &uuid, &input).await
 }
@@ -380,7 +380,7 @@ async fn logout_dot_account(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以退出 ChatGPT Dot 账号".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.logout_dot_account(&app, &uuid).await
 }
@@ -393,7 +393,7 @@ async fn start_gemini_browser_login(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以发起 Gemini 外部浏览器登录".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.start_gemini_browser_login(&app, &uuid).await
 }
@@ -406,7 +406,7 @@ async fn cancel_gemini_browser_login(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以取消 Gemini 登录等待".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.cancel_gemini_browser_login(&app, &uuid).await
 }
@@ -419,7 +419,7 @@ async fn send_xiaodou_sms_code(
   mobile: String,
 ) -> Result<session_manager::XiaodouSmsSendResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以发送小豆短信验证码".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.send_xiaodou_sms_code(&uuid, &mobile).await
 }
@@ -434,7 +434,7 @@ async fn login_xiaodou_sms_code(
   code: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以登录小豆账号".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.login_xiaodou_sms_code(&app, &uuid, &mobile, &code).await
 }
@@ -447,7 +447,7 @@ async fn open_xiaodou_sso_login(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以打开小豆认证窗口".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.open_xiaodou_sso_login(&app, &uuid).await
 }
@@ -460,7 +460,7 @@ async fn check_xiaodou_login_status(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以同步小豆登录态".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.check_xiaodou_login_status(&app, &uuid).await
 }
@@ -473,7 +473,7 @@ async fn cancel_cue_browser_waiting(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以取消浏览器等待".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.cancel_cue_browser_waiting(&app, &uuid).await
 }
@@ -486,7 +486,7 @@ async fn reopen_hark_browser_login(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以拉起 Hark 登录".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.reopen_hark_browser_login(&app, &uuid).await
 }
@@ -499,7 +499,7 @@ async fn cancel_hark_browser_waiting(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以取消浏览器等待".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.cancel_hark_browser_waiting(&app, &uuid).await
 }
@@ -513,7 +513,7 @@ async fn send_cue_direct_message(
   content: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以发送 Cue 单聊消息".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.send_cue_direct_message(&app, &uuid, &content).await
 }
@@ -526,7 +526,7 @@ async fn clear_cue_direct_chat(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以开启 Cue 新对话".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.clear_cue_direct_chat(&app, &uuid).await
 }
@@ -541,7 +541,7 @@ async fn set_account_lightweight_chat(
   enabled: bool,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以切换轻量单聊模式".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .set_account_lightweight_chat(&app, &provider_id, &uuid, enabled)
@@ -557,7 +557,7 @@ async fn prewarm_account(
   uuid: String,
 ) -> Result<(), String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以预热账号".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.prewarm_account(&app, &provider_id, &uuid).await
 }
@@ -570,7 +570,7 @@ async fn batch_set_lightweight_chat(
   enabled: bool,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以批量切换轻量模式".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.batch_set_lightweight_chat(&app, enabled).await
 }
@@ -586,7 +586,7 @@ async fn send_direct_message(
   attachments: Option<Vec<crate::protocol_client::DirectUploadAttachment>>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以发送单聊消息".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .send_direct_message(&app, &provider_id, &uuid, &content, attachments)
@@ -604,7 +604,7 @@ async fn resolve_direct_approval(
   decision: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以处理单聊授权".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .resolve_direct_approval(&app, &provider_id, &uuid, &msg_id, &decision)
@@ -620,7 +620,7 @@ async fn clear_direct_chat(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以开启新对话".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.clear_direct_chat(&app, &provider_id, &uuid).await
 }
@@ -635,7 +635,7 @@ async fn cancel_direct_message(
   msg_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以停止单聊回复".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .cancel_direct_message(&app, &provider_id, &uuid, &msg_id)
@@ -652,7 +652,7 @@ async fn retry_direct_message(
   msg_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以重试单聊回复".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .retry_direct_message(&app, &provider_id, &uuid, &msg_id)
@@ -668,7 +668,7 @@ async fn export_chat_markdown(
   content: String,
 ) -> Result<session_manager::ExportChatMarkdownResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以导出对话记录".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.export_chat_markdown(&app, &filename, &content).await
 }
@@ -681,7 +681,7 @@ async fn set_protocol_capture_enabled(
   enabled: bool,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以切换协议抓包诊断".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.set_protocol_capture_enabled(&app, enabled).await
 }
@@ -693,7 +693,7 @@ async fn export_protocol_capture(
   webview: tauri::Webview,
 ) -> Result<session_manager::ExportProtocolCaptureResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以导出协议抓包日志".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.export_protocol_capture(&app).await
 }
@@ -716,7 +716,7 @@ async fn reorder_accounts(
   ordered_uuids: Vec<String>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以调整账号顺序".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.reorder_accounts(&provider_id, ordered_uuids).await
 }
@@ -728,7 +728,7 @@ async fn reorder_providers(
   ordered_provider_ids: Vec<String>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以调整服务顺序".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.reorder_providers(ordered_provider_ids).await
 }
@@ -740,7 +740,7 @@ async fn reorder_group_chats(
   ordered_group_ids: Vec<String>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以调整群聊顺序".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.reorder_group_chats(ordered_group_ids).await
 }
@@ -752,7 +752,7 @@ async fn reveal_downloaded_file(
   download_id: u64,
 ) -> Result<(), String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以打开下载文件夹".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.reveal_downloaded_file(download_id).await
 }
@@ -764,7 +764,7 @@ async fn pick_download_directory(
   current_directory: Option<std::path::PathBuf>,
 ) -> Result<Option<String>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以选择下载目录".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -783,20 +783,20 @@ async fn pick_download_directory(
     });
     receiver
       .await
-      .map_err(|_| "无法打开目录选择器".to_string())?
+      .map_err(|_| "Unable to open folder picker".to_string())?
       .map(|path| {
         path.into_path()
           .map_err(|err| err.to_string())?
           .into_os_string()
           .into_string()
-          .map_err(|_| "下载目录路径包含不支持的字符".to_string())
+          .map_err(|_| "Download folder path contains unsupported characters".to_string())
       })
       .transpose()
   }
   #[cfg(not(desktop))]
   {
     let _ = (app, current_directory);
-    Err("当前平台不支持选择下载目录".to_string())
+    Err("Selecting a download folder is not supported on this platform".to_string())
   }
 }
 
@@ -1031,7 +1031,7 @@ async fn read_clipboard_image(
   webview: tauri::Webview,
 ) -> Result<Option<PickedLocalAttachment>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以读取剪贴板图片".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -1053,12 +1053,12 @@ async fn read_clipboard_image(
         img.height as u32,
         img.bytes.into_owned(),
       )
-      .ok_or_else(|| "剪贴板图片像素数据无效".to_string())?;
+      .ok_or_else(|| "Invalid clipboard image pixel data".to_string())?;
       let mut png_bytes = Vec::new();
       let mut cursor = std::io::Cursor::new(&mut png_bytes);
       image::DynamicImage::ImageRgba8(rgba)
         .write_to(&mut cursor, image::ImageFormat::Png)
-        .map_err(|e| format!("编码剪贴板图片失败: {e}"))?;
+        .map_err(|e| format!("Failed to encode clipboard image: {e}"))?;
       if png_bytes.is_empty() || png_bytes.len() > 50 * 1024 * 1024 {
         return Ok(None);
       }
@@ -1086,7 +1086,7 @@ async fn read_clipboard_image(
       }))
     })
     .await
-    .map_err(|e| format!("读取剪贴板图片失败: {e}"))??;
+    .map_err(|e| format!("Failed to read clipboard image: {e}"))??;
     Ok(res)
   }
   #[cfg(not(desktop))]
@@ -1102,20 +1102,20 @@ async fn convert_heic_to_jpeg(
   data_base64: String,
 ) -> Result<Option<PickedLocalAttachment>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以转换图片".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
     use base64::Engine as _;
     let raw = base64::engine::general_purpose::STANDARD
       .decode(data_base64.trim())
-      .map_err(|e| format!("解码 HEIC 数据失败: {e}"))?;
+      .map_err(|e| format!("Failed to decode HEIC image: {e}"))?;
     if raw.is_empty() || raw.len() > 50 * 1024 * 1024 {
       return Ok(None);
     }
     let converted = tokio::task::spawn_blocking(move || convert_heic_bytes_to_jpeg(&raw))
       .await
-      .map_err(|e| format!("转换 HEIC 失败: {e}"))?;
+      .map_err(|e| format!("Failed to convert HEIC image: {e}"))?;
     let Some(jpg_bytes) = converted else {
       return Ok(None);
     };
@@ -1151,7 +1151,7 @@ async fn pick_local_attachment_files(
   max_count: Option<usize>,
 ) -> Result<Vec<PickedLocalAttachment>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以选择附件".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -1169,7 +1169,7 @@ async fn pick_local_attachment_files(
       });
     let picked = receiver
       .await
-      .map_err(|_| "无法打开文件选择器".to_string())?;
+      .map_err(|_| "Unable to open file picker".to_string())?;
     let Some(file_paths) = picked else {
       return Ok(Vec::new());
     };
@@ -1264,13 +1264,13 @@ async fn pick_local_attachment_files(
       out
     })
     .await
-    .map_err(|e| format!("读取附件失败: {e}"))?;
+    .map_err(|e| format!("Failed to read attachment: {e}"))?;
     Ok(out)
   }
   #[cfg(not(desktop))]
   {
     let _ = (app, max_count);
-    Err("移动端请使用系统文件选择器".to_string())
+    Err("Use the system file picker on mobile".to_string())
   }
 }
 
@@ -1302,7 +1302,7 @@ async fn set_ui_zoom(
   persist: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以修改缩放比例".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .set_ui_zoom(&app, zoom_percent, persist.unwrap_or(true))
@@ -1351,7 +1351,7 @@ async fn set_app_theme(
   effective_dark: bool,
 ) -> Result<(), String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以切换应用主题".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.set_app_theme(&app, &mode, effective_dark).await
 }
@@ -1365,20 +1365,23 @@ async fn set_app_language(
   if webview.label() != "manager" {
     return Err("Only the account manager can change the app language".to_string());
   }
-  let english = match language.as_str() {
-    "en" => true,
-    "zh-CN" => false,
+  #[allow(unused_variables)]
+  let lang = match language.as_str() {
+    "en" => "en",
+    "bn" => "bn",
+    "zh-CN" => "en",
     _ => return Err("Unsupported app language".to_string()),
   };
+  let english = true;
   app.state::<Arc<SessionManager>>().set_ui_language(english);
 
   #[cfg(desktop)]
   {
-    let (toggle, quit, tooltip) = if english {
-      ("Show / Hide Window", "Quit MusePrime", "MusePrime · AI Account Manager")
-    } else {
-      ("显示 / 隐藏窗口", "退出 MusePrime", "MusePrime · AI 助手账号切换器")
-    };
+    let (toggle, quit, tooltip) = (
+      "Show / Hide Window",
+      "Quit MusePrime",
+      "MusePrime · AI Account Manager",
+    );
     let items = app.state::<TrayItems>();
     items.toggle.set_text(toggle).map_err(|err| err.to_string())?;
     items.quit.set_text(quit).map_err(|err| err.to_string())?;
@@ -1388,9 +1391,21 @@ async fn set_app_language(
   }
 
   #[cfg(mobile)]
-  platform::mobile::set_ui_language(&app, english).await?;
+  platform::mobile::set_ui_language(&app, english, lang).await?;
 
   Ok(())
+}
+
+#[tauri::command]
+async fn reset_all_app_data(
+  app: AppHandle,
+  webview: tauri::Webview,
+  mgr: State<'_, Arc<SessionManager>>,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("Only the account manager can reset app data".to_string());
+  }
+  mgr.reset_all_app_data(&app).await
 }
 
 #[tauri::command]
@@ -1439,7 +1454,7 @@ async fn test_account_proxy(
   proxy_via_relay: Option<bool>,
 ) -> Result<ProxyTestResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以测试代理连接".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .test_account_proxy(
@@ -1467,7 +1482,7 @@ async fn update_relay_proxy_settings(
   enable_ipv6: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以配置全局前置线路代理".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .update_relay_proxy_settings(
@@ -1489,7 +1504,7 @@ async fn fetch_subscription_nodes(
   source: String,
 ) -> Result<Vec<SubscriptionNode>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以拉取订阅节点".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.fetch_subscription_nodes(&source).await
 }
@@ -1513,7 +1528,7 @@ async fn save_proxy_pool(
   enable_ipv6: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以配置代理池".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .save_proxy_pool(
@@ -1542,7 +1557,7 @@ async fn rotate_account_proxy_session(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以刷新代理会话".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .rotate_account_proxy_session(&app, &provider_id, &uuid)
@@ -1557,7 +1572,7 @@ async fn delete_proxy_pool(
   pool_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以删除代理池".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.delete_proxy_pool(&app, &pool_id).await
 }
@@ -1574,7 +1589,7 @@ async fn test_proxy_pool(
   enable_ipv6: Option<bool>,
 ) -> Result<Vec<session_manager::ProxyPoolNodeTestResult>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以测速代理池".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .test_proxy_pool(
@@ -1595,7 +1610,7 @@ async fn check_accounts_proxy_health(
   provider_id: String,
 ) -> Result<Vec<session_manager::AccountProxyHealthResult>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以检测代理延迟".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.check_accounts_proxy_health(&provider_id).await
 }
@@ -1609,7 +1624,7 @@ async fn reload_account(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以刷新账号".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.reload_account(&app, &provider_id, &uuid).await
 }
@@ -1623,7 +1638,7 @@ async fn clear_account_data(
   uuid: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以清理账号缓存".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.clear_account_data(&app, &provider_id, &uuid).await
 }
@@ -1644,7 +1659,7 @@ async fn build_diagnostic_preview(
   webview: tauri::Webview,
 ) -> Result<observability::DiagnosticPreview, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可预览诊断日志".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   Ok(mgr.build_diagnostic_preview().await)
 }
@@ -1657,7 +1672,7 @@ async fn export_diagnostic_bundle(
   summary: Option<String>,
 ) -> Result<observability::DiagnosticSubmitResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可导出诊断日志".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.export_diagnostic_bundle(&app, summary).await
 }
@@ -1670,7 +1685,7 @@ async fn submit_diagnostic_report(
   summary: Option<String>,
 ) -> Result<observability::DiagnosticSubmitResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可上报诊断日志".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.submit_diagnostic_report(&app, summary).await
 }
@@ -1706,7 +1721,7 @@ async fn update_app_settings(
   translation_muse_uuids: Option<Vec<String>>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以修改应用设置".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .update_app_settings(
@@ -1748,7 +1763,7 @@ async fn translate_text(
   target_lang_override: Option<String>,
 ) -> Result<storage::TranslateTextResult, String> {
   if webview.label() != "manager" {
-    return Err("仅主管理页可调用翻译".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .translate_text(&app, &text, target_lang_override.as_deref())
@@ -1764,7 +1779,7 @@ async fn test_reply_notification(
   enable_sound: bool,
 ) -> Result<(), String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以测试通知".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.test_reply_notification(&app, enable_popup, enable_sound).await
 }
@@ -1779,7 +1794,7 @@ async fn switch_direct_chat_topic(
   topic_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以切换对话话题".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .switch_direct_chat_topic(&app, &provider_id, &uuid, &topic_id)
@@ -1796,7 +1811,7 @@ async fn delete_direct_chat_topic(
   topic_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以删除历史话题".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .delete_direct_chat_topic(&app, &provider_id, &uuid, &topic_id)
@@ -1814,7 +1829,7 @@ async fn save_prompt_template(
   content: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以保存提示词模板".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .save_prompt_template(&app, id.as_deref(), &shortcut, &title, &content)
@@ -1829,7 +1844,7 @@ async fn delete_prompt_template(
   id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以删除提示词模板".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.delete_prompt_template(&app, &id).await
 }
@@ -1848,7 +1863,7 @@ async fn upsert_note(
   source_label: Option<String>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以保存笔记".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .upsert_note(
@@ -1871,7 +1886,7 @@ async fn delete_note(
   note_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以删除笔记".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.delete_note(&app, &note_id).await
 }
@@ -1884,7 +1899,7 @@ async fn set_ai_note_access(
   enabled: bool,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以切换 AI 笔记本权限".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.set_ai_note_access(&app, enabled).await
 }
@@ -1902,7 +1917,7 @@ async fn resolve_ai_note_action(
   approve: bool,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以处理 AI 笔记请求".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .resolve_ai_note_action(&app, &scope, &target_id, &msg_id, &action_id, approve)
@@ -1920,7 +1935,7 @@ async fn undo_ai_note_action(
   action_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以撤销 AI 笔记操作".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .undo_ai_note_action(&app, &scope, &target_id, &msg_id, &action_id)
@@ -1935,7 +1950,7 @@ async fn export_note_markdown(
   note_id: String,
 ) -> Result<session_manager::ExportChatMarkdownResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以导出笔记".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.export_note_markdown(&app, &note_id).await
 }
@@ -1951,7 +1966,7 @@ async fn add_custom_provider(
   allowed_hosts: Option<Vec<String>>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以添加自定义站点".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .add_custom_provider(
@@ -1972,7 +1987,7 @@ async fn delete_custom_provider(
   provider_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以删除自定义站点".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.delete_custom_provider(&app, &provider_id).await
 }
@@ -1990,7 +2005,7 @@ async fn get_browser_bridge_status(
   webview: tauri::Webview,
 ) -> Result<BrowserBridgeStatus, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以查看浏览器伴侣状态".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2017,7 +2032,7 @@ async fn get_local_mcp_status(
   webview: tauri::Webview,
 ) -> Result<LocalMcpStatus, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以查看本地 MCP 状态".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2048,7 +2063,7 @@ async fn update_local_mcp_server(
   regenerate_token: Option<bool>,
 ) -> Result<LocalMcpStatus, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以配置本地 MCP Server".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2060,7 +2075,7 @@ async fn update_local_mcp_server(
   #[cfg(not(desktop))]
   {
     let _ = (app, mgr, enabled, port, regenerate_token);
-    Err("本地 MCP Server 仅支持桌面端".to_string())
+    Err("Local MCP Server is only supported on desktop".to_string())
   }
 }
 
@@ -2072,7 +2087,7 @@ async fn upsert_mcp_server(
   config: McpServerConfig,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以管理 MCP 扩展".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2081,7 +2096,7 @@ async fn upsert_mcp_server(
   #[cfg(not(desktop))]
   {
     let _ = (app, mgr, config);
-    Err("MCP 扩展仅支持桌面端".to_string())
+    Err("MCP extensions are only supported on desktop".to_string())
   }
 }
 
@@ -2093,7 +2108,7 @@ async fn delete_mcp_server(
   id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以管理 MCP 扩展".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2102,7 +2117,7 @@ async fn delete_mcp_server(
   #[cfg(not(desktop))]
   {
     let _ = (app, mgr, id);
-    Err("MCP 扩展仅支持桌面端".to_string())
+    Err("MCP extensions are only supported on desktop".to_string())
   }
 }
 
@@ -2112,7 +2127,7 @@ async fn test_mcp_server(
   config: McpServerConfig,
 ) -> Result<McpToolTestResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以测试 MCP 扩展".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2132,7 +2147,7 @@ async fn test_mcp_server(
   #[cfg(not(desktop))]
   {
     let _ = config;
-    Err("MCP 扩展仅支持桌面端".to_string())
+    Err("MCP extensions are only supported on desktop".to_string())
   }
 }
 
@@ -2148,7 +2163,7 @@ async fn update_browser_bridge_config(
   regenerate_token: Option<bool>,
 ) -> Result<BrowserBridgeUpdateResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以配置浏览器伴侣".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2167,7 +2182,7 @@ async fn update_browser_bridge_config(
   #[cfg(not(desktop))]
   {
     let _ = (app, mgr, enabled, port, max_agent_steps, require_approval_for_sensitive, regenerate_token);
-    Err("浏览器伴侣仅支持桌面端".to_string())
+    Err("Browser companion is only supported on desktop".to_string())
   }
 }
 
@@ -2177,7 +2192,7 @@ async fn open_browser_extension_dir(
   webview: tauri::Webview,
 ) -> Result<String, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以打开浏览器扩展目录".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2186,7 +2201,7 @@ async fn open_browser_extension_dir(
   #[cfg(not(desktop))]
   {
     let _ = mgr;
-    Err("浏览器伴侣仅支持桌面端".to_string())
+    Err("Browser companion is only supported on desktop".to_string())
   }
 }
 
@@ -2203,7 +2218,7 @@ async fn get_im_channel_statuses(
   webview: tauri::Webview,
 ) -> Result<Vec<ImChannelRuntimeStatus>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以查看消息通道状态".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2224,7 +2239,7 @@ async fn save_im_channel(
   channel: ImChannelConfig,
 ) -> Result<ImChannelSaveResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以保存消息通道配置".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2234,7 +2249,7 @@ async fn save_im_channel(
   #[cfg(not(desktop))]
   {
     let _ = (app, mgr, channel);
-    Err("外部消息通道仅支持桌面端".to_string())
+    Err("External messaging channels are only supported on desktop".to_string())
   }
 }
 
@@ -2246,7 +2261,7 @@ async fn delete_im_channel(
   channel_id: String,
 ) -> Result<ImChannelSaveResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以删除消息通道".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2256,7 +2271,7 @@ async fn delete_im_channel(
   #[cfg(not(desktop))]
   {
     let _ = (app, mgr, channel_id);
-    Err("外部消息通道仅支持桌面端".to_string())
+    Err("External messaging channels are only supported on desktop".to_string())
   }
 }
 
@@ -2266,7 +2281,7 @@ async fn start_wechat_ilink_qr_login(
   base_url: Option<String>,
 ) -> Result<ImWechatQrStartResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以发起微信扫码绑定".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2280,7 +2295,7 @@ async fn start_wechat_ilink_qr_login(
   #[cfg(not(desktop))]
   {
     let _ = base_url;
-    Err("微信 iLink 通道仅支持桌面端".to_string())
+    Err("WeChat iLink channel is only supported on desktop".to_string())
   }
 }
 
@@ -2291,7 +2306,7 @@ async fn poll_wechat_ilink_qr_login(
   qrcode: String,
 ) -> Result<ImWechatQrPollResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以轮询微信扫码状态".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -2306,7 +2321,7 @@ async fn poll_wechat_ilink_qr_login(
   #[cfg(not(desktop))]
   {
     let _ = (base_url, qrcode);
-    Err("微信 iLink 通道仅支持桌面端".to_string())
+    Err("WeChat iLink channel is only supported on desktop".to_string())
   }
 }
 
@@ -2327,7 +2342,7 @@ async fn update_cloud_sync_config(
   auto_include_full_config: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以配置云端自动同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .update_cloud_sync_config(
@@ -2360,7 +2375,7 @@ async fn export_cloud_sync_config_qr(
   auto_include_proxy: bool,
 ) -> Result<CloudSyncConfigQrResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以生成云同步配置码".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .export_cloud_sync_config_qr(
@@ -2385,7 +2400,7 @@ async fn import_cloud_sync_config_uri(
   pull_now: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以导入云同步配置码".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .import_cloud_sync_config_uri(&app, config_uri, pull_now.unwrap_or(true))
@@ -2410,7 +2425,7 @@ async fn update_webdav_auto_sync(
   auto_include_full_config: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以配置 WebDAV 自动同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .update_webdav_auto_sync(
@@ -2440,7 +2455,7 @@ async fn export_sync_bundle(
   include_full_config: Option<bool>,
 ) -> Result<ExportSyncBundleResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以导出同步备份".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .export_sync_bundle(
@@ -2464,7 +2479,7 @@ async fn import_sync_bundle(
   include_full_config: Option<bool>,
 ) -> Result<ImportSyncBundleResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以导入同步备份".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .import_sync_bundle(
@@ -2488,7 +2503,7 @@ async fn start_lan_sync_share(
   include_full_config: Option<bool>,
 ) -> Result<LanSyncShareInfo, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以开启局域网同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .start_lan_sync_share(
@@ -2512,7 +2527,7 @@ async fn start_relay_sync_share(
   include_full_config: Option<bool>,
 ) -> Result<LanSyncShareInfo, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以开启加密中转同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .start_relay_sync_share(
@@ -2532,7 +2547,7 @@ async fn stop_lan_sync_share(
   webview: tauri::Webview,
 ) -> Result<(), String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以停止同步共享".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.stop_lan_sync_share(&app).await
 }
@@ -2548,7 +2563,7 @@ async fn pull_lan_sync_share(
   include_full_config: Option<bool>,
 ) -> Result<ImportSyncBundleResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以拉取局域网同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .pull_lan_sync_share(
@@ -2568,7 +2583,7 @@ async fn scan_sync_qr_code(
   webview: tauri::Webview,
 ) -> Result<ScanQrResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以调用扫码同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.scan_sync_qr_code(&app).await
 }
@@ -2581,7 +2596,7 @@ async fn test_cloud_sync(
   config: CloudSyncRequestConfig,
 ) -> Result<CloudSyncTestResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以测试云端同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.test_cloud_sync(&app, config).await
 }
@@ -2598,7 +2613,7 @@ async fn push_cloud_sync(
   include_full_config: Option<bool>,
 ) -> Result<CloudSyncPushResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以上传云端同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .push_cloud_sync(
@@ -2623,7 +2638,7 @@ async fn pull_cloud_sync(
   include_full_config: Option<bool>,
 ) -> Result<ImportSyncBundleResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以拉取云端同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .pull_cloud_sync(
@@ -2651,7 +2666,7 @@ async fn self_hosted_sync_auth(
   sync_realtime_enabled: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以登录自建同步服务".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .self_hosted_sync_auth(
@@ -2674,7 +2689,7 @@ async fn self_hosted_sync_list_devices(
   webview: tauri::Webview,
 ) -> Result<Vec<self_hosted_sync::SelfHostedDeviceInfo>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以查看已登录设备".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.self_hosted_sync_list_devices(&app).await
 }
@@ -2687,7 +2702,7 @@ async fn self_hosted_sync_revoke_device(
   device_id: String,
 ) -> Result<Vec<self_hosted_sync::SelfHostedDeviceInfo>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以踢出同步设备".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.self_hosted_sync_revoke_device(&app, &device_id).await
 }
@@ -2699,7 +2714,7 @@ async fn self_hosted_sync_logout(
   webview: tauri::Webview,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以退出自建同步登录".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.self_hosted_sync_logout(&app).await
 }
@@ -2716,7 +2731,7 @@ async fn account_auth(
   is_register: bool,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以登录叠号账号".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .account_auth(&app, server_url, username, password, invite_code, is_register)
@@ -2730,7 +2745,7 @@ async fn account_refresh_profile(
   webview: tauri::Webview,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以刷新账号状态".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.account_refresh_profile(&app).await
 }
@@ -2742,7 +2757,7 @@ async fn account_list_devices(
   webview: tauri::Webview,
 ) -> Result<self_hosted_sync::SelfHostedDevicesResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以查看已登录设备".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.account_list_devices(&app).await
 }
@@ -2755,7 +2770,7 @@ async fn account_revoke_device(
   device_id: String,
 ) -> Result<Vec<self_hosted_sync::SelfHostedDeviceInfo>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以踢出登录设备".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.account_revoke_device(&app, &device_id).await
 }
@@ -2767,7 +2782,7 @@ async fn account_logout(
   webview: tauri::Webview,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以退出叠号账号".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.account_logout(&app).await
 }
@@ -2779,7 +2794,7 @@ async fn self_hosted_sync_pull_events_now(
   webview: tauri::Webview,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以拉取实时消息".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.self_hosted_sync_pull_events_now(&app).await
 }
@@ -2795,7 +2810,7 @@ async fn test_webdav_sync(
   filename: Option<String>,
 ) -> Result<WebDavTestResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以测试 WebDAV 同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .test_webdav_sync(&app, url, username, password, filename)
@@ -2817,7 +2832,7 @@ async fn push_webdav_sync(
   include_full_config: Option<bool>,
 ) -> Result<WebDavPushResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以上传 WebDAV 同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .push_webdav_sync(
@@ -2848,7 +2863,7 @@ async fn pull_webdav_sync(
   include_full_config: Option<bool>,
 ) -> Result<ImportSyncBundleResponse, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以拉取 WebDAV 同步".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .pull_webdav_sync(
@@ -2872,7 +2887,7 @@ async fn select_group_chat(
   group_id: Option<String>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以切换群聊".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.select_group_chat(&app, group_id).await
 }
@@ -2886,7 +2901,7 @@ async fn create_group_chat(
   members: Vec<AccountKey>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以创建群聊".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.create_group_chat(&app, name, members).await
 }
@@ -2901,7 +2916,7 @@ async fn update_group_chat(
   members: Vec<AccountKey>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以编辑群聊".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.update_group_chat(&app, group_id, name, members).await
 }
@@ -2914,7 +2929,7 @@ async fn delete_group_chat(
   group_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以删除群聊".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.delete_group_chat(&app, group_id).await
 }
@@ -2934,7 +2949,7 @@ async fn send_group_message(
   template_id: Option<String>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以发送群聊消息".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .send_group_message(&app, group_id, content, target_members, auto_channels, attachments, reply_to_id, template_id)
@@ -2952,7 +2967,7 @@ async fn retry_group_message(
   force_retry: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以重试群聊消息".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .retry_group_message(
@@ -2976,7 +2991,7 @@ async fn resolve_group_approval(
   input_text: Option<String>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以处理群聊授权".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .resolve_group_approval(&app, group_id, msg_id, decision, input_text)
@@ -2991,7 +3006,7 @@ async fn load_chat_history(
   before: usize,
 ) -> Result<Vec<storage::GroupChatMessage>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以读取历史消息".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.load_chat_history(owner, before).await
 }
@@ -3004,7 +3019,7 @@ async fn load_cached_media(
   cache_file: String,
 ) -> Result<CachedMediaPayload, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以读取媒体缓存".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.load_cached_media(&app, cache_file).await
 }
@@ -3018,7 +3033,7 @@ async fn save_cached_media_to_downloads(
   suggested_name: Option<String>,
 ) -> Result<String, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以保存附件".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .save_cached_media_to_downloads(&app, cache_file, suggested_name)
@@ -3034,7 +3049,7 @@ async fn sync_group_message_reply(
   msg_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以同步群聊回复".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.sync_group_message_reply(&app, group_id, msg_id).await
 }
@@ -3046,7 +3061,7 @@ async fn clear_group_messages(
   group_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以清空群聊记录".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.clear_group_messages(group_id).await
 }
@@ -3059,7 +3074,7 @@ async fn start_group_new_topic(
   keep_shared_context: bool,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以开启新话题".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.start_group_new_topic(group_id, keep_shared_context).await
 }
@@ -3075,7 +3090,7 @@ async fn update_group_knowledge(
   member_roles: Vec<GroupMemberRole>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以保存群聊知识配置".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   let snap = mgr
     .update_group_knowledge(group_id.clone(), shared_context, shared_skills, member_roles)
@@ -3093,7 +3108,7 @@ async fn append_group_shared_context(
   snippet: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以沉淀群聊上下文".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   let snap = mgr
     .append_group_shared_context(group_id.clone(), snippet)
@@ -3122,7 +3137,7 @@ async fn upsert_external_agent(
   enable_computer_use: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以管理 API / CLI 成员".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   let res = mgr
     .upsert_external_agent(
@@ -3151,7 +3166,7 @@ async fn fetch_openai_models(
   api_key: String,
 ) -> Result<Vec<String>, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以拉取模型列表".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   group_transport::fetch_openai_models(&base_url, &api_key).await
 }
@@ -3161,7 +3176,7 @@ async fn check_desktop_control_permissions(
   webview: tauri::Webview,
 ) -> Result<desktop_tools::DesktopPermissionStatus, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以检查桌面控制权限".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   Ok(desktop_tools::check_permissions())
 }
@@ -3171,7 +3186,7 @@ async fn get_desktop_queue_status(
   webview: tauri::Webview,
 ) -> Result<desktop_tools::DesktopQueueStatus, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以查看控制队列状态".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   Ok(desktop_tools::get_desktop_queue_status())
 }
@@ -3182,7 +3197,7 @@ async fn open_desktop_permission_settings(
   kind: String,
 ) -> Result<(), String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以打开权限设置".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   desktop_tools::open_permission_settings(&kind)
 }
@@ -3195,7 +3210,7 @@ async fn update_computer_use_settings(
   settings: ComputerUseSettings,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以修改桌面控制设置".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.update_computer_use_settings(&app, settings).await
 }
@@ -3208,7 +3223,7 @@ async fn stop_desktop_control(
   use tauri::Emitter;
 
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以停止桌面控制".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   desktop_tools::trigger_emergency_stop();
   let _ = app.emit(
@@ -3217,7 +3232,7 @@ async fn stop_desktop_control(
       active: false,
       step: 0,
       max_steps: 0,
-      action: "已手动停止".to_string(),
+      action: "Stopped manually".to_string(),
       target_name: String::new(),
     },
   );
@@ -3233,7 +3248,7 @@ async fn resolve_desktop_approval(
   decision: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以处理桌面控制审批".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .resolve_desktop_approval_by_id(&app, &approval_id, &decision)
@@ -3248,7 +3263,7 @@ async fn delete_external_agent(
   id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以删除 API / CLI 成员".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   let res = mgr.delete_external_agent(id).await?;
   mgr.push_local_host_presence(&app).await;
@@ -3269,7 +3284,7 @@ async fn update_group_workflow(
   max_revisits_per_member: Option<u8>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以修改协作模式".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr
     .update_group_workflow(
@@ -3292,7 +3307,7 @@ async fn stop_group_relay(
   group_id: String,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以停止群聊接力".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.stop_group_relay(&app, group_id).await
 }
@@ -3305,7 +3320,7 @@ async fn reset_group_thread_binding(
   member: AccountKey,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以重置成员绑定会话".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.reset_group_thread_binding(group_id, member).await
 }
@@ -3316,7 +3331,7 @@ async fn get_site_adapters(
   webview: tauri::Webview,
 ) -> Result<SiteAdaptersSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以查看站点适配规则".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   Ok(mgr.get_site_adapters().await)
 }
@@ -3328,7 +3343,7 @@ async fn save_site_adapter_overrides(
   raw_json: String,
 ) -> Result<SiteAdaptersSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以保存站点适配规则".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.save_site_adapter_overrides(raw_json).await
 }
@@ -3339,7 +3354,7 @@ async fn reset_site_adapter_overrides(
   webview: tauri::Webview,
 ) -> Result<SiteAdaptersSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以重置站点适配规则".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   mgr.reset_site_adapter_overrides().await
 }
@@ -3379,7 +3394,7 @@ async fn window_control(
   action: String,
 ) -> Result<(), String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以控制主窗口".to_string());
+    return Err("Action only allowed from the account manager window".to_string());
   }
   #[cfg(desktop)]
   {
@@ -3388,21 +3403,21 @@ async fn window_control(
     };
     match action.as_str() {
       "start_dragging" => {
-        win.start_dragging().map_err(|e| format!("窗口拖拽失败: {e}"))?;
+        win.start_dragging().map_err(|e| format!("Failed to drag window: {e}"))?;
       }
       "minimize" => {
-        win.minimize().map_err(|e| format!("最小化失败: {e}"))?;
+        win.minimize().map_err(|e| format!("Failed to minimize window: {e}"))?;
       }
       "toggle_maximize" => {
         let max = win.is_maximized().unwrap_or(false);
         if max {
-          win.unmaximize().map_err(|e| format!("还原窗口失败: {e}"))?;
+          win.unmaximize().map_err(|e| format!("Failed to restore window: {e}"))?;
         } else {
-          win.maximize().map_err(|e| format!("最大化失败: {e}"))?;
+          win.maximize().map_err(|e| format!("Failed to maximize window: {e}"))?;
         }
       }
       "close" => {
-        win.close().map_err(|e| format!("关闭窗口失败: {e}"))?;
+        win.close().map_err(|e| format!("Failed to close window: {e}"))?;
       }
       _ => {}
     }
@@ -3564,9 +3579,9 @@ pub fn run() {
         use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
         use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-        let toggle_item = MenuItem::with_id(app, "tray_toggle", "显示 / 隐藏窗口", true, None::<&str>)?;
+        let toggle_item = MenuItem::with_id(app, "tray_toggle", "Show / Hide Window", true, None::<&str>)?;
         let sep_item = PredefinedMenuItem::separator(app)?;
-        let quit_item = MenuItem::with_id(app, "tray_quit", "退出 MusePrime", true, None::<&str>)?;
+        let quit_item = MenuItem::with_id(app, "tray_quit", "Quit MusePrime", true, None::<&str>)?;
         let tray_menu = Menu::with_items(app, &[&toggle_item, &sep_item, &quit_item])?;
         let tray_icon = match app.default_window_icon().cloned() {
           Some(icon) => icon,
@@ -3575,7 +3590,7 @@ pub fn run() {
         let _tray = TrayIconBuilder::with_id("main-tray")
           .icon(tray_icon)
           .menu(&tray_menu)
-          .tooltip("MusePrime · AI 助手账号切换器")
+          .tooltip("MusePrime · AI Account Manager")
           .show_menu_on_left_click(false)
           .on_menu_event(|app_handle, event| match event.id().as_ref() {
             "tray_toggle" => SessionManager::toggle_main_window(app_handle),
@@ -4053,6 +4068,7 @@ pub fn run() {
       submit_community_report,
       fetch_live_fix_status,
       fetch_live_prompt_vault,
+      reset_all_app_data,
     ])
     .build(tauri::generate_context!())
     .expect("error while building tauri application")

@@ -7297,7 +7297,7 @@ body,
   align-items: stretch;
   background: var(--list-bg);
   border-top: 1px solid var(--border);
-  padding: 6px 8px calc(env(safe-area-inset-bottom, 0px) + 6px);
+  padding: 6px 8px calc(max(env(safe-area-inset-bottom, 0px), var(--android-nav-bottom, 16px)) + 8px);
   flex-shrink: 0;
   z-index: 20;
 }
@@ -15447,4 +15447,91 @@ body.wx-split-dragging {
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
+}
+
+/* v0.9.19: Privacy callout, Danger Zone reset card, mobile safe-area & GPU smoothness */
+.mp-privacy-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.08);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.mp-privacy-callout-icon {
+  font-size: 16px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+.mp-privacy-callout-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin-left: 4px;
+  color: var(--primary);
+  font-weight: 650;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.mp-danger-card {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mp-danger-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #dc2626;
+}
+.mp-danger-sub {
+  font-size: 12px;
+  color: var(--text-sub);
+  line-height: 1.4;
+}
+.mp-danger-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mp-btn-danger-solid {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #dc2626 !important;
+}
+
+.mobile-shell {
+  overscroll-behavior-y: contain;
+}
+.mobile-im-scroll,
+.modal-card {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 768px) {
+  .mobile-shell .modal-overlay,
+  .mobile-shell .ph-modal-backdrop {
+    padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--android-nav-bottom, 16px)) + 10px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-card,
+  .mobile-nav-item,
+  .btn {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -105,8 +105,8 @@ impl SessionManager {
     raw_provider: &str,
     raw_uuid: &str,
   ) -> Result<(), String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey { provider_id, uuid };
     let label_opt = {
       let locked = self.inner.lock().await;
@@ -385,12 +385,12 @@ impl SessionManager {
     app: &AppHandle,
     raw_provider: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
     let homepage = {
       let locked = self.inner.lock().await;
       let _ = locked;
       resolve_provider(&provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?
+        .ok_or_else(|| "Provider configuration not found".to_string())?
         .info
         .homepage_url
     };
@@ -414,8 +414,8 @@ impl SessionManager {
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
     let keep_provider =
-      ProviderId::parse(keep_provider_raw).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+      ProviderId::parse(keep_provider_raw).ok_or_else(|| "Invalid provider ID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
 
     let mut locked = self.inner.lock().await;
     let mut kept_first = false;
@@ -448,8 +448,8 @@ impl SessionManager {
     raw_provider: &str,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "Invalid provider ID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey { provider_id, uuid };
     self.switch_account_internal(app, key, false).await
   }
@@ -863,7 +863,7 @@ impl SessionManager {
       let plan = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，已停留在管理页".to_string());
+          return Err("Account UUID conflict detected; staying on manager".to_string());
         }
         if key.provider_id.is_external() {
           let ext_opt = locked
@@ -879,9 +879,9 @@ impl SessionManager {
             let tag = if key.provider_id.is_api() { "API" } else { "CLI" };
             format!("{tag} · {}", ext.name)
           } else if is_virtual_brain {
-            "内置大脑".to_string()
+            "Built-in Brain".to_string()
           } else {
-            return Err("未找到对应的 API / CLI 成员配置".to_string());
+            return Err("API / CLI member configuration not found".to_string());
           };
           locked.active_group_id = None;
           locked.cue_browser_waiting_uuid = None;
@@ -903,13 +903,13 @@ impl SessionManager {
           return Ok(Self::snapshot_from_locked(&locked));
         }
         let spec = resolve_provider(&key.provider_id)
-          .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+          .ok_or_else(|| "Provider configuration not found".to_string())?;
         if !spec.info.enabled {
-          return Err(format!("{} 尚未开放应用内嵌", spec.info.name));
+          return Err(format!("{} does not support embedded sessions yet", spec.info.name));
         }
         if locked.store.pending_cleanup.contains(&key) {
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
-          locked.notice = Some("该账号正在清理本地资料，请稍后重试或重新创建".to_string());
+          locked.notice = Some("Account profile cleanup is in progress; retry shortly or recreate".to_string());
           DesktopSwitchPlan::Abort(Self::snapshot_from_locked(&locked))
         } else {
           let Some(acc) = locked
@@ -920,7 +920,7 @@ impl SessionManager {
             .cloned()
           else {
             self.hide_foreground_slot(app, next_seq, &mut locked).await;
-            locked.notice = Some("账号归属核对失败，已回到管理页".to_string());
+            locked.notice = Some("Account ownership check failed; returned to manager".to_string());
             return Ok(Self::snapshot_from_locked(&locked));
           };
 
@@ -1037,7 +1037,7 @@ impl SessionManager {
               locked.store.last_committed = Some(key.clone());
               if let Err(err) = locked.persist_metadata() {
                 locked.store.last_committed = prev_last;
-                locked.notice = Some(format!("提交账号记录写盘失败: {err}"));
+                locked.notice = Some(format!("Failed to save account state: {err}"));
                 DesktopSwitchPlan::Abort(Self::snapshot_from_locked(&locked))
               } else {
                 locked
@@ -1167,7 +1167,7 @@ impl SessionManager {
       let account_record = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，已停留在管理页".to_string());
+          return Err("Account UUID conflict detected; staying on manager".to_string());
         }
         if key.provider_id.is_external() {
           let has_ext = locked
@@ -1179,7 +1179,7 @@ impl SessionManager {
             && crate::storage::is_local_brain_channel_key(&key)
             && !Self::resolve_local_brain_targets(&locked.store).is_empty();
           if !has_ext && !is_virtual_brain {
-            return Err("未找到对应的 API / CLI 成员配置".to_string());
+            return Err("API / CLI member configuration not found".to_string());
           }
           locked.active_group_id = None;
           locked.notice = None;
@@ -1194,13 +1194,13 @@ impl SessionManager {
           return Ok(Self::snapshot_from_locked(&locked));
         }
         let spec = resolve_provider(&key.provider_id)
-          .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+          .ok_or_else(|| "Provider configuration not found".to_string())?;
         if !spec.info.enabled {
-          return Err(format!("{} 尚未开放应用内嵌", spec.info.name));
+          return Err(format!("{} does not support embedded sessions yet", spec.info.name));
         }
         if locked.store.pending_cleanup.contains(&key) {
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
-          locked.notice = Some("该账号正在清理本地资料，请稍后重试或重新创建".to_string());
+          locked.notice = Some("Account profile cleanup is in progress; retry shortly or recreate".to_string());
           return Ok(Self::snapshot_from_locked(&locked));
         }
         let Some(acc) = locked
@@ -1211,7 +1211,7 @@ impl SessionManager {
           .cloned()
         else {
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
-          locked.notice = Some("账号归属核对失败，已回到管理页".to_string());
+          locked.notice = Some("Account ownership check failed; returned to manager".to_string());
           return Ok(Self::snapshot_from_locked(&locked));
         };
         platform::parse_account_proxy(acc.proxy_url.as_deref().unwrap_or_default())?;
@@ -1269,7 +1269,7 @@ impl SessionManager {
       .path_segments()
       .and_then(|mut segments| segments.rfind(|s| !s.is_empty()))
       .filter(|s| !s.is_empty())
-      .unwrap_or("下载文件")
+      .unwrap_or("download")
       .to_string()
   }
 
@@ -1339,7 +1339,29 @@ impl SessionManager {
       }
     });
 
-    let raw_name = Self::extract_download_filename(Some(current_dest), url);
+    let mut raw_name = Self::extract_download_filename(Some(current_dest), url);
+    if !raw_name.contains('.') {
+      if let Some(q) = url.query() {
+        for (k, v) in url::form_urlencoded::parse(q.as_bytes()) {
+          let kl = k.to_ascii_lowercase();
+          if kl == "filename" || kl == "download" {
+            let trimmed = v.trim();
+            if !trimmed.is_empty() && trimmed.contains('.') {
+              raw_name = trimmed.to_string();
+              break;
+            }
+          } else if kl == "response-content-disposition" || kl == "content-disposition" || kl == "rscd" {
+            if let Some(idx) = v.to_ascii_lowercase().find("filename=") {
+              let rest = v[idx + 9..].split(';').next().unwrap_or("").trim().trim_matches('"').trim_matches('\'');
+              if !rest.is_empty() && rest.contains('.') {
+                raw_name = rest.to_string();
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
     let safe_name = Self::sanitize_download_filename(&raw_name);
     let mut candidate = target_dir.join(&safe_name);
     if !candidate.exists() {
@@ -1372,6 +1394,9 @@ impl SessionManager {
 
   #[cfg(desktop)]
   pub(super) fn has_explicit_download_hint(url: &Url) -> bool {
+    if matches!(url.scheme(), "blob" | "data") {
+      return true;
+    }
     if !matches!(url.scheme(), "https" | "http") {
       return false;
     }
@@ -1388,17 +1413,27 @@ impl SessionManager {
         || ql.contains("x-amz-signature=")
         || ql.contains("x-goog-signature=")
         || ql.contains("ossaccesskeyid=")
+        || ql.contains("oh=")
+        || ql.contains("oe=")
         || (ql.contains("sig=") && ql.contains("sv="))
+        || (ql.contains("expires=") && ql.contains("signature="))
       {
         return true;
       }
     }
     let path_low = url.path().to_ascii_lowercase();
-    path_low.contains("/media/raw/") || path_low.contains("/fs/raw/")
+    path_low.contains("/media/raw/")
+      || path_low.contains("/fs/raw/")
+      || path_low.contains("/api/organizations/") && path_low.contains("/download")
+      || path_low.contains("/wiggle/download")
+      || path_low.contains("/artifacts/") && path_low.contains("/download")
   }
 
   #[cfg(desktop)]
   pub(super) fn is_probable_download_url(url: &Url) -> bool {
+    if matches!(url.scheme(), "blob" | "data") {
+      return true;
+    }
     if !matches!(url.scheme(), "https" | "http") {
       return false;
     }
@@ -1406,14 +1441,36 @@ impl SessionManager {
       return true;
     }
     let path_low = url.path().to_ascii_lowercase();
-    [
-      ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".mp4", ".webm", ".mov", ".mp3", ".wav",
-      ".pdf", ".zip", ".tar", ".gz", ".7z", ".rar", ".csv", ".tsv", ".json", ".md", ".txt", ".docx",
-      ".doc", ".xlsx", ".xls", ".pptx", ".ppt", ".py", ".js", ".ts", ".xml", ".yaml",
-      ".yml", ".apk", ".dmg", ".exe", ".msi", ".deb", ".epub",
+    let has_media_ext = [
+      ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif", ".heic", ".mp4", ".m4v", ".3gp",
+      ".webm", ".mov", ".mkv", ".avi", ".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac", ".pdf",
+      ".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar", ".csv", ".tsv", ".json", ".md",
+      ".txt", ".rtf", ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".ppt", ".odt", ".ods", ".odp",
+      ".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".html", ".htm", ".css", ".sql", ".sh", ".java",
+      ".kt", ".rs", ".go", ".c", ".cpp", ".h", ".xml", ".yaml", ".yml", ".apk", ".dmg", ".exe",
+      ".msi", ".deb", ".epub",
     ]
     .iter()
-    .any(|ext| path_low.ends_with(ext))
+    .any(|ext| path_low.ends_with(ext));
+    if has_media_ext {
+      return true;
+    }
+    let host_low = url.host_str().unwrap_or("").to_ascii_lowercase();
+    let is_media_cdn = host_low.ends_with(".cloudfront.net")
+      || host_low.ends_with(".metaaiusercontent.com")
+      || host_low.ends_with(".ecto1usercontent.com")
+      || host_low.ends_with(".fbcdn.net")
+      || host_low.ends_with(".storage.googleapis.com")
+      || host_low.ends_with(".amazonaws.com")
+      || host_low.ends_with(".r2.cloudflarestorage.com")
+      || host_low.ends_with(".blob.core.windows.net")
+      || host_low.ends_with(".claudeusercontent.com");
+    is_media_cdn
+      && (path_low.contains("video")
+        || path_low.contains("media")
+        || path_low.contains("download")
+        || path_low.contains("/files/")
+        || path_low.contains("/artifacts/"))
   }
 
   #[cfg(desktop)]
@@ -1461,9 +1518,9 @@ impl SessionManager {
   #[cfg(desktop)]
   pub(super) fn format_popup_title(url: &Url) -> String {
     match url.host_str() {
-      Some(host) if Self::is_probable_auth_popup_url(url) => format!("登录认证 · {host}"),
+      Some(host) if Self::is_probable_auth_popup_url(url) => format!("Sign in · {host}"),
       Some(host) => host.to_string(),
-      None => "新窗口".to_string(),
+      None => "New Window".to_string(),
     }
   }
 
@@ -1532,7 +1589,7 @@ impl SessionManager {
               id: download_id,
               filename,
               status: "failed",
-              error: Some("下载未完成或已取消".to_string()),
+              error: Some("Download incomplete or cancelled".to_string()),
             },
           );
         }
@@ -1629,6 +1686,144 @@ impl SessionManager {
     let app_for_popup_dl = app.clone();
     let pending_for_popup_dl = Arc::clone(&pending_downloads);
 
+    let desktop_download_bridge_js = r#"(() => {
+      try {
+        try { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true, writable: true }); } catch (_) {}
+        if (window.__maamDesktopDlBridge) return;
+        window.__maamDesktopDlBridge = true;
+        const origRevoke = URL.revokeObjectURL.bind(URL);
+        URL.revokeObjectURL = (url) => {
+          setTimeout(() => {
+            try { origRevoke(url); } catch (_) {}
+          }, 25000);
+        };
+        const dataUrlToBlob = (dataUrl) => {
+          const idx = dataUrl.indexOf(',');
+          if (idx <= 5) return null;
+          const meta = dataUrl.slice(5, idx);
+          const payload = dataUrl.slice(idx + 1);
+          const parts = meta.split(';').map((s) => s.trim());
+          const isB64 = parts.some((s) => s.toLowerCase() === 'base64');
+          const mime = (parts[0] && !parts[0].includes('=')) ? parts[0] : 'application/octet-stream';
+          if (isB64) {
+            const bin = atob(payload);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
+            return new Blob([arr], { type: mime });
+          }
+          return new Blob([decodeURIComponent(payload)], { type: mime });
+        };
+        const origClick = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+          try {
+            const href = this.href || '';
+            const isDl = this.hasAttribute('download') || href.startsWith('blob:') || href.startsWith('data:');
+            if (isDl && href.startsWith('data:')) {
+              const b = dataUrlToBlob(href);
+              if (b) {
+                const objUrl = URL.createObjectURL(b);
+                const clone = document.createElement('a');
+                clone.href = objUrl;
+                clone.download = this.getAttribute('download') || 'download';
+                clone.style.display = 'none';
+                (document.body || document.documentElement).appendChild(clone);
+                origClick.call(clone);
+                setTimeout(() => { clone.remove(); }, 2000);
+                return;
+              }
+            }
+            if (isDl && !this.isConnected && (document.body || document.documentElement)) {
+              const prevStyle = this.getAttribute('style');
+              this.style.display = 'none';
+              (document.body || document.documentElement).appendChild(this);
+              const res = origClick.call(this);
+              setTimeout(() => {
+                try {
+                  this.remove();
+                  if (prevStyle === null) this.removeAttribute('style'); else this.setAttribute('style', prevStyle);
+                } catch (_) {}
+              }, 2000);
+              return res;
+            }
+          } catch (_) {}
+          return origClick.call(this);
+        };
+        const origDispatch = EventTarget.prototype.dispatchEvent;
+        EventTarget.prototype.dispatchEvent = function (ev) {
+          try {
+            if (
+              ev &&
+              ev.type === 'click' &&
+              this instanceof HTMLAnchorElement &&
+              !this.isConnected &&
+              (this.hasAttribute('download') || (this.href || '').startsWith('blob:') || (this.href || '').startsWith('data:')) &&
+              (document.body || document.documentElement)
+            ) {
+              const prevStyle = this.getAttribute('style');
+              this.style.display = 'none';
+              (document.body || document.documentElement).appendChild(this);
+              const res = origDispatch.call(this, ev);
+              setTimeout(() => {
+                try {
+                  this.remove();
+                  if (prevStyle === null) this.removeAttribute('style'); else this.setAttribute('style', prevStyle);
+                } catch (_) {}
+              }, 2000);
+              return res;
+            }
+          } catch (_) {}
+          return origDispatch.call(this, ev);
+        };
+      } catch (_) {}
+    })();"#;
+
+    let session_helper_js = r#"(() => {
+      if (window !== window.top) return;
+      try {
+        if (window.__maamSessionHelperInstalled) return;
+        window.__maamSessionHelperInstalled = true;
+        const showBanner = (id, msg, btnLabel, onClick) => {
+          if (sessionStorage.getItem('__mp_dismiss_' + id) === '1') return;
+          if (document.getElementById('__mp_helper_pill__')) return;
+          const bar = document.createElement('div');
+          bar.id = '__mp_helper_pill__';
+          bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:999px;background:#1e293b;color:#f8fafc;font:600 12.5px/1.3 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,0.32);max-width:92vw;';
+          const txt = document.createElement('span');
+          txt.textContent = msg;
+          bar.appendChild(txt);
+          if (btnLabel && onClick) {
+            const act = document.createElement('button');
+            act.type = 'button';
+            act.textContent = btnLabel;
+            act.style.cssText = 'border:none;border-radius:999px;padding:5px 11px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap;';
+            act.onclick = onClick;
+            bar.appendChild(act);
+          }
+          const cls = document.createElement('button');
+          cls.type = 'button';
+          cls.textContent = '✕';
+          cls.style.cssText = 'border:none;background:transparent;color:#cbd5e1;font-size:13px;cursor:pointer;padding:2px 4px;';
+          cls.onclick = () => { try { sessionStorage.setItem('__mp_dismiss_' + id, '1'); } catch (_) {} bar.remove(); };
+          bar.appendChild(cls);
+          (document.body || document.documentElement).appendChild(bar);
+        };
+        const check = () => {
+          const host = (location.hostname || '').toLowerCase();
+          const path = (location.pathname || '').toLowerCase();
+          const text = ((document.body && document.body.innerText) || '').toLowerCase();
+          if (host.includes('gemini.google.com') && text.includes('something went wrong') && text.includes('try again later')) {
+            showBanner('gemini_relogin', 'Gemini session needs refresh.', 'Re-login', () => {
+              location.href = 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fgemini.google.com%2Fapp';
+            });
+          } else if (host.includes('muse.ai') && (path.includes('login') || path.includes('wait') || text.includes('waiting list') || text.includes('waitlist') || text.includes('not available in your country'))) {
+            showBanner('muse_tip', 'Tip: Stuck on Waiting List? Try Email+OTP login or Proton VPN (Japan) / per-account Proxy.', null, null);
+          }
+        };
+        setTimeout(check, 1800);
+        setTimeout(check, 4500);
+      } catch (_) {}
+    })();"#;
+
     let proto_capture_active = self.protocol_capture.load(Ordering::SeqCst);
     #[allow(unused_mut)]
     let mut builder = tauri::webview::WebviewBuilder::new(
@@ -1659,6 +1854,8 @@ impl SessionManager {
     .initialization_script(BACKGROUND_RAF_INIT_JS)
     .initialization_script(crate::site_adapters::NET_HOOK_INIT_JS)
     .initialization_script(PROTOCOL_CAPTURE_INIT_JS)
+    .initialization_script(desktop_download_bridge_js)
+    .initialization_script(session_helper_js)
     .initialization_script(desktop_bridge_js.to_string())
     .initialization_script(external_links_script);
 
@@ -1759,11 +1956,12 @@ impl SessionManager {
           false
         }
         NavigationDecision::Deny => {
-          if Self::has_explicit_download_hint(url) {
+          if Self::has_explicit_download_hint(url) || Self::is_probable_download_url(url) {
             return true;
           }
-          if Self::is_probable_download_url(url) {
-            let _ = open::that_detached(url.as_str());
+          if matches!(url.scheme(), "https" | "http") {
+            let target = Self::unwrap_link_shim_url(url).unwrap_or_else(|| url.clone());
+            let _ = open::that_detached(target.as_str());
           }
           false
         }
@@ -1789,6 +1987,7 @@ impl SessionManager {
           classify_top_level_url(&spec_for_popup, &unwrapped, false),
           NavigationDecision::Deny
         ) && !Self::has_explicit_download_hint(&unwrapped)
+          && !Self::is_probable_download_url(&unwrapped)
         {
           let _ = open::that_detached(unwrapped.as_str());
           return tauri::webview::NewWindowResponse::Deny;
@@ -1809,7 +2008,7 @@ impl SessionManager {
           return tauri::webview::NewWindowResponse::Deny;
         }
         NavigationDecision::Deny => {
-          if !Self::has_explicit_download_hint(&url) {
+          if !Self::has_explicit_download_hint(&url) && !Self::is_probable_download_url(&url) {
             if matches!(url.scheme(), "https" | "http") {
               let _ = open::that_detached(url.as_str());
             }
@@ -2124,7 +2323,7 @@ impl SessionManager {
     alive_flag: &Arc<AtomicBool>,
     load_gen: &Arc<AtomicU64>,
   ) -> Result<(), String> {
-    let main_win = app.get_window("main").ok_or_else(|| "主窗口不存在".to_string())?;
+    let main_win = app.get_window("main").ok_or_else(|| "Main window not found".to_string())?;
     let (init_pos, init_size) = Self::initial_hidden_child_rect(&main_win);
     let (proxy_url, timezone, provider_spec, desktop_bridge_js) = {
         let locked = self.inner.lock().await;
@@ -2132,13 +2331,13 @@ impl SessionManager {
           return Ok(());
         }
         let spec = resolve_provider(&key.provider_id)
-          .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+          .ok_or_else(|| "Provider configuration not found".to_string())?;
         let account = locked
           .store
           .accounts
           .iter()
           .find(|account| account.provider_id == key.provider_id && account.uuid == key.uuid)
-          .ok_or_else(|| "账号不存在，已阻止加载".to_string())?;
+          .ok_or_else(|| "Account not found; loading blocked".to_string())?;
         let remote_hosts = Self::collect_online_remote_control_hosts(&locked);
         let os_label = if cfg!(target_os = "macos") {
           "macOS"
@@ -2183,7 +2382,7 @@ impl SessionManager {
     let webview = platform::create_windows_account_webview(
       &main_win, profile_dir, init_pos, init_size, || {
         if !alive_flag.load(Ordering::SeqCst) {
-          return Err("该账号页面已关闭".to_string());
+          return Err("Account page was closed".to_string());
         }
         platform::with_windows_account_proxy(build(), proxy_url.as_ref(), &app.config().identifier)
       },
@@ -2199,7 +2398,7 @@ impl SessionManager {
       }
       main_win
         .add_child(wv_builder, init_pos, init_size)
-        .map_err(|error| format!("创建独立账号视图失败: {error}"))?
+        .map_err(|error| format!("Failed to create isolated account view: {error}"))?
     };
 
     let (effective_zoom, keep_behind, keep_offscreen_win) = {
@@ -2248,17 +2447,17 @@ impl SessionManager {
         return Ok(());
       }
       let spec = resolve_provider(&key.provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Provider configuration not found".to_string())?;
       let pending_url = locked.pending_open_urls.remove(key);
       let account = locked
         .store
         .accounts
         .iter()
         .find(|account| account.provider_id == key.provider_id && account.uuid == key.uuid)
-        .ok_or_else(|| "账号不存在，已阻止加载".to_string())?;
+        .ok_or_else(|| "Account not found; loading blocked".to_string())?;
       let proxy_url = Self::resolve_account_effective_proxy(&locked.store, account)?;
       let timezone = account.timezone.clone();
-      let uuid = Uuid::parse_str(&key.uuid).map_err(|err| format!("非法 UUID: {err}"))?;
+      let uuid = Uuid::parse_str(&key.uuid).map_err(|err| format!("Invalid UUID: {err}"))?;
       let profile_dir = locked.app_data_dir.join("profiles").join(&key.uuid);
       (proxy_url, timezone, uuid, profile_dir, pending_url.unwrap_or(spec.info.entry_url))
     };
@@ -2292,7 +2491,7 @@ impl SessionManager {
                 &app,
                 key,
                 view_instance_id,
-                "页面加载失败，请检查该账号的代理地址和连接",
+                "Page failed to load — check this account's proxy and network connection",
               )
               .await;
           });
@@ -2333,7 +2532,7 @@ impl SessionManager {
                 &app,
                 key,
                 view_instance_id,
-                "页面加载失败，请检查该账号的代理地址和连接",
+                "Page failed to load — check this account's proxy and network connection",
               )
               .await;
             }
@@ -2345,7 +2544,7 @@ impl SessionManager {
 
     let entry_url: Url = entry_url_str
       .parse()
-      .map_err(|err| format!("服务入口地址错误: {err}"))?;
+      .map_err(|err| format!("Invalid provider entry URL: {err}"))?;
     {
       let locked = self.inner.lock().await;
       if !Self::is_view_instance_valid(&locked, key, view_instance_id) {
@@ -2356,7 +2555,7 @@ impl SessionManager {
         return Ok(());
       }
     }
-    webview.navigate(entry_url.clone()).map_err(|err| format!("导航到服务入口失败: {err}"))?;
+    webview.navigate(entry_url.clone()).map_err(|err| format!("Failed to navigate to provider entry URL: {err}"))?;
 
     {
       let mgr = Arc::clone(self);
@@ -2439,7 +2638,7 @@ impl SessionManager {
           &app,
           key,
           view_instance_id,
-          "页面加载超时，请检查该账号的代理地址和连接",
+          "Page load timed out — check this account's proxy and network connection",
         )
         .await;
       });
@@ -2479,20 +2678,20 @@ impl SessionManager {
     view_instance_id: u64,
     is_cold_start: bool,
   ) -> Result<ManagerSnapshot, String> {
-    let parsed_uuid = Uuid::parse_str(&account.uuid).map_err(|e| format!("非法 UUID: {e}"))?;
+    let parsed_uuid = Uuid::parse_str(&account.uuid).map_err(|e| format!("Invalid UUID: {e}"))?;
     let profile_dir = app_data_dir.join("profiles").join(&account.uuid);
 
     #[cfg(windows)]
     if is_cold_start && !profile_dir.exists() {
       let mut locked = self.inner.lock().await;
-      locked.notice = Some("上次已提交账号的 Windows WebView2 资料目录缺失，已停留在管理页".to_string());
+      locked.notice = Some("Previous account's WebView2 profile folder is missing; staying on manager".to_string());
       return Ok(Self::snapshot_from_locked(&locked));
     }
     #[cfg(not(windows))]
     let _ = is_cold_start;
 
     #[cfg(windows)]
-    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("创建资料目录失败: {e}"))?;
+    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("Failed to create profile directory: {e}"))?;
 
     let webview_label = format!("account-{view_instance_id}");
     let alive_flag = Arc::new(AtomicBool::new(true));
@@ -2842,7 +3041,7 @@ impl SessionManager {
           locked.store.last_committed = prev_last;
           locked.active_slot = None;
           self.active_view_id.store(0, Ordering::SeqCst);
-          locked.notice = Some(format!("提交账号记录写盘失败，已回退管理页: {err}"));
+          locked.notice = Some(format!("Failed to persist account state; returned to manager: {err}"));
           Self::apply_desktop_layout_locked(app, &locked);
           (Some(Self::snapshot_from_locked(&locked)), false, None)
         } else {
@@ -2933,7 +3132,7 @@ impl SessionManager {
         return Ok(Some((entry.view_instance_id, entry.readiness.subscribe())));
       }
       if locked.store.pending_cleanup.contains(&key) {
-        return Err("账号资料正在清理".to_string());
+        return Err("Account profile cleanup is in progress".to_string());
       }
       if !allow_evict_for_group
         && !ignore_proxy_conflict
@@ -2954,7 +3153,7 @@ impl SessionManager {
       }
       if locked.warm_pool.len() >= max_warm {
         return if allow_evict_for_group {
-          Err("后台常驻窗口数已达上限，请减少当前群聊或活跃会话后重试".to_string())
+          Err("Background session limit reached — close unused sessions and retry".to_string())
         } else {
           Ok(None)
         };
@@ -2962,11 +3161,11 @@ impl SessionManager {
       locked.app_data_dir.clone()
     };
 
-    let parsed_uuid = Uuid::parse_str(&account.uuid).map_err(|e| format!("非法 UUID: {e}"))?;
+    let parsed_uuid = Uuid::parse_str(&account.uuid).map_err(|e| format!("Invalid UUID: {e}"))?;
     let profile_dir = app_data_dir.join("profiles").join(&account.uuid);
 
     #[cfg(windows)]
-    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("创建资料目录失败: {e}"))?;
+    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("Failed to create profile directory: {e}"))?;
 
     let view_instance_id = self.view_counter.fetch_add(1, Ordering::SeqCst);
     let webview_label = format!("account-{view_instance_id}");
@@ -3280,7 +3479,7 @@ impl SessionManager {
       Ok(c) => c,
       Err(err) => {
         let mut locked = self.inner.lock().await;
-        locked.notice = Some(format!("检测移动端 WebView 独立容器能力失败: {err}"));
+        locked.notice = Some(format!("Failed to check mobile WebView isolation capabilities: {err}"));
         return Ok(Self::snapshot_from_locked(&locked));
       }
     };
@@ -3288,16 +3487,16 @@ impl SessionManager {
     if !caps.multi_profile_supported {
       let mut locked = self.inner.lock().await;
       #[cfg(target_os = "ios")]
-      let msg = "当前系统 WKWebView 不支持独立会话隔离（需 iOS 16+）";
+      let msg = "System WKWebView does not support isolated sessions (requires iOS 16+)";
       #[cfg(not(target_os = "ios"))]
-      let msg = "当前设备系统 WebView 不支持 MULTI_PROFILE 多资料隔离，请先更新 Android System WebView 后重试";
+      let msg = "Device Android System WebView lacks MULTI_PROFILE support — update Android System WebView and retry";
       locked.notice = Some(msg.to_string());
       return Ok(Self::snapshot_from_locked(&locked));
     }
 
     if is_cold_start && !caps.profile_names.iter().any(|n| n == &account.uuid) {
       let mut locked = self.inner.lock().await;
-      locked.notice = Some("上次已提交账号的系统 Profile 已丢失，已停留在管理页".to_string());
+      locked.notice = Some("Previous account's system profile is missing; staying on manager".to_string());
       return Ok(Self::snapshot_from_locked(&locked));
     }
 
@@ -3312,7 +3511,7 @@ impl SessionManager {
         return Ok(Self::snapshot_from_locked(&locked));
       }
       let spec = resolve_provider(&account.provider_id)
-        .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+        .ok_or_else(|| "Provider configuration not found".to_string())?;
       let proxy_result = Self::resolve_account_effective_proxy(&locked.store, &account)
         .and_then(|proxy| proxy.as_ref().map(crate::proxy_bridge::resolve_local_http_proxy).transpose());
       let resolved_mobile_proxy = match proxy_result {
@@ -3366,7 +3565,7 @@ impl SessionManager {
       let mut locked = self.inner.lock().await;
       if self.current_seq.load(Ordering::SeqCst) == expected_seq {
         locked.active_slot = None;
-        locked.notice = Some(format!("打开独立会话页面失败: {err}"));
+        locked.notice = Some(format!("Failed to open isolated session page: {err}"));
       }
       return Ok(Self::snapshot_from_locked(&locked));
     }
@@ -3467,7 +3666,7 @@ impl SessionManager {
       {
         let mut locked = self.inner.lock().await;
         locked.hark_browser_waiting_uuid = Some(uuid.to_string());
-        locked.notice = Some("已在应用内打开 Google 授权弹窗，完成授权后将自动返回…".to_string());
+        locked.notice = Some("Google sign-in popup opened; you will return automatically after signing in…".to_string());
         let snap = Self::snapshot_from_locked(&locked);
         drop(locked);
         self.emit_snapshot(app, &snap);
@@ -3500,15 +3699,15 @@ impl SessionManager {
       let callback_url =
         platform::mobile::authenticate_web_session(app, &browser_url, "hark-desktop", false).await?;
       let mut payload = crate::protocol_hark::parse_hark_callback_url(&callback_url)
-        .ok_or_else(|| "Hark 授权回调缺少有效凭据".to_string())?;
+        .ok_or_else(|| "Hark authorization callback is missing credentials".to_string())?;
       if let Some(error) = payload.error.take() {
-        return Err(format!("Hark 授权失败: {error}"));
+        return Err(format!("Hark authorization failed: {error}"));
       }
       if payload.nonce.is_none() && payload.code.is_some() {
         payload.nonce = Some(nonce.clone());
       }
       if payload.nonce.as_deref() != Some(nonce.as_str()) {
-        return Err("Hark 登录回调校验失败，请重新登录".to_string());
+        return Err("Hark sign-in callback verification failed; please sign in again".to_string());
       }
       self.handle_hark_oauth_callback(app, payload).await;
       Ok(())
@@ -3535,7 +3734,7 @@ impl SessionManager {
       let snap = {
         let mut locked = self.inner.lock().await;
         locked.notice = Some(
-          "Google OAuth 按政策需使用系统浏览器，请使用邮箱/手机号登录，或在账号设置中通过「导入 Cookie」载入登录态"
+          "Google OAuth requires the system browser — sign in with email/phone, or use Import Cookie in Account Settings"
             .to_string(),
         );
         Self::snapshot_from_locked(&locked)
@@ -3559,8 +3758,8 @@ impl SessionManager {
         None
       } else {
         locked.notice = Some(match open_res {
-          Ok(()) => "已在系统浏览器打开 Google 授权页；完成授权后本页连接器状态会自动同步（如回调页提示登录，请在系统浏览器登录同一 Muse 账号）".to_string(),
-          Err(err) => format!("拉起系统浏览器完成 Google 授权失败：{err}"),
+          Ok(()) => "Opened Google authorization in your system browser; connector status syncs automatically after authorization".to_string(),
+          Err(err) => format!("Failed to open system browser for Google authorization: {err}"),
         });
         Some(Self::snapshot_from_locked(&locked))
       }
@@ -3876,7 +4075,7 @@ impl SessionManager {
         tauri::async_runtime::spawn(async move {
           let actions = crate::desktop_tools::parse_desktop_action_json(&raw_json);
           let (res_ok, host_label, summary_text) = if actions.is_empty() {
-            (false, "远程电脑".to_string(), "未解析到有效的 diehao-desktop 指令".to_string())
+            (false, "Remote PC".to_string(), "No valid desktop control command found".to_string())
           } else {
             let (remote_hosts, webdav_cfg, local_dev_id, caller_name) = {
               let locked = mgr.inner.lock().await;
@@ -3886,7 +4085,7 @@ impl SessionManager {
                 .as_ref()
                 .filter(|s| s.switch_seq == switch_seq)
                 .and_then(|s| Self::resolve_member_alias_locked(&locked, &s.account_key))
-                .unwrap_or_else(|| "网页端助手".to_string());
+                .unwrap_or_else(|| "Web Assistant".to_string());
               (
                 hosts,
                 locked.store.settings.webdav.clone(),
@@ -3898,20 +4097,20 @@ impl SessionManager {
             if remote_hosts.is_empty() || local_dev_id.is_empty() {
               (
                 false,
-                "远程电脑".to_string(),
-                "当前没有在线且已开启远程控制的桌面端设备".to_string(),
+                "Remote PC".to_string(),
+                "No online desktop device with remote control enabled".to_string(),
               )
             } else if let Err(err) =
               crate::extensions::verify_remote_control_sync_access(&app_e, &webdav_cfg.url).await
             {
-              (false, "远程电脑".to_string(), err)
+              (false, "Remote PC".to_string(), err)
             } else {
               let mut parts = Vec::new();
               let mut all_ok = true;
               let mut last_host = remote_hosts
                 .first()
                 .map(|h| h.1.clone())
-                .unwrap_or_else(|| "远程电脑".to_string());
+                .unwrap_or_else(|| "Remote PC".to_string());
 
               for act in actions {
                 if !approved_by_user
@@ -3921,7 +4120,7 @@ impl SessionManager {
                   )
                 {
                   all_ok = false;
-                  parts.push(format!("[{}] 需要用户先点击确认授权才可执行", act.tool));
+                  parts.push(format!("[{}] requires user approval before running", act.tool));
                   continue;
                 }
 
@@ -3930,7 +4129,7 @@ impl SessionManager {
                 else {
                   all_ok = false;
                   parts.push(format!(
-                    "[{}] 未找到匹配的在线电脑（可用：{}）",
+                    "[{}] no matching online PC found (available: {})",
                     act.tool,
                     remote_hosts
                       .iter()
@@ -3976,18 +4175,18 @@ impl SessionManager {
                     }
                     let mut line = format!("[{target_dev_name} · {}]\n{clipped}", act.tool);
                     if let Some(fname) = remote_out.outbound_file_name {
-                      line.push_str(&format!("\n（文件 {} 已回传到同步服务）", fname));
+                      line.push_str(&format!("\n(File {} uploaded to sync service)", fname));
                     }
                     parts.push(line);
                   }
                   Ok(Err(_)) => {
                     all_ok = false;
-                    parts.push(format!("[{target_dev_name} · {}] 远程响应通道已关闭", act.tool));
+                    parts.push(format!("[{target_dev_name} · {}] remote response channel closed", act.tool));
                   }
                   Err(_) => {
                     all_ok = false;
                     parts.push(format!(
-                      "[{target_dev_name} · {}] 等待远程电脑执行超时（120 秒）",
+                      "[{target_dev_name} · {}] timed out waiting for remote PC (120s)",
                       act.tool
                     ));
                   }
@@ -4072,7 +4271,7 @@ impl SessionManager {
       if let Err(err) = locked.persist_metadata() {
         locked.store.last_committed = prev_last;
         self.hide_foreground_slot(app, expected_seq, &mut locked).await;
-        locked.notice = Some(format!("提交账号记录写盘失败，已回退管理页: {err}"));
+        locked.notice = Some(format!("Failed to persist account state; returned to manager: {err}"));
         Some(Self::snapshot_from_locked(&locked))
       } else {
         if let Some(slot) = &mut locked.active_slot {
@@ -4120,9 +4319,9 @@ impl SessionManager {
         return;
       }
       locked.notice = Some(if opened {
-        "已在系统浏览器打开站点，登录后可在账号设置导入 Cookie"
+        "Opened site in system browser; after signing in, import cookies in Account Settings"
       } else {
-        "Google OAuth 按政策禁止内嵌 WebView，请使用邮箱、手机号登录，或点击账号设置使用「导入 Cookie」载入系统浏览器登录态"
+        "Google OAuth blocks embedded WebViews — sign in with email/phone or import cookies from your browser"
       }.to_string());
       Self::snapshot_from_locked(&locked)
     };

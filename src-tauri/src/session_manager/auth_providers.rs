@@ -9,7 +9,7 @@ impl SessionManager {
   ) -> Result<String, String> {
     #[cfg(target_os = "macos")]
     {
-      let parsed_uuid = Uuid::parse_str(&key.uuid).map_err(|_| "无效的账号 UUID".to_string())?;
+      let parsed_uuid = Uuid::parse_str(&key.uuid).map_err(|_| "Invalid account UUID".to_string())?;
       let _guard = self.protocol_cookie_read_lock.lock().await;
       let format_specs = |specs: Vec<platform::ImportedCookieSpec>| {
         specs
@@ -74,7 +74,7 @@ impl SessionManager {
     #[cfg(mobile)]
     {
       let _ = hosts;
-      let spec = resolve_provider(&key.provider_id).ok_or_else(|| "未找到对应的服务配置".to_string())?;
+      let spec = resolve_provider(&key.provider_id).ok_or_else(|| "Provider configuration not found".to_string())?;
       let urls = Self::collect_provider_cookie_urls(&spec)
         .into_iter()
         .map(|u| u.to_string())
@@ -205,7 +205,7 @@ impl SessionManager {
     raw_uuid: &str,
     token: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey {
       provider_id: ProviderId::cue(),
       uuid: uuid.clone(),
@@ -213,7 +213,7 @@ impl SessionManager {
     self.clear_pending_cue_login(&uuid);
     let clean_tok = token.trim();
     if clean_tok.is_empty() {
-      return Err("Cue 登录 Token 为空".to_string());
+      return Err("Cue login token is empty".to_string());
     }
 
     let (proxy_url, proxy_raw, profile_dir) = {
@@ -223,7 +223,7 @@ impl SessionManager {
         .accounts
         .iter()
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-        .ok_or_else(|| "未找到对应的 Cue 账号".to_string())?;
+        .ok_or_else(|| "Matching Cue account not found".to_string())?;
       let proxy_url = Self::resolve_account_effective_proxy(&locked.store, acc)?;
       (
         proxy_url,
@@ -244,7 +244,7 @@ impl SessionManager {
       }
     };
 
-    let entry_url = Url::parse("https://cue.im/").map_err(|_| "Cue 入口地址无效".to_string())?;
+    let entry_url = Url::parse("https://cue.im/").map_err(|_| "Invalid Cue entry URL".to_string())?;
     let specs = crate::protocol_cue::build_cue_cookie_specs(clean_tok);
     let clear_hosts = resolve_provider(&ProviderId::cue())
       .map(|s| s.cookie_hosts())
@@ -262,7 +262,7 @@ impl SessionManager {
         resolved_id,
         None,
         identity.avatar,
-        Some(identity.quota_text.unwrap_or_else(|| "协议已连接".to_string())),
+        Some(identity.quota_text.unwrap_or_else(|| "Protocol connected".to_string())),
         identity.quota_percent,
         identity.quota_detail,
       )
@@ -293,7 +293,7 @@ impl SessionManager {
       #[cfg(desktop)]
       Self::apply_desktop_layout_locked(app, &locked);
       locked.account_page_errors.remove(&key);
-      locked.notice = Some("Cue 登录成功，已接入原生协议通道".to_string());
+      locked.notice = Some("Cue sign-in succeeded; native protocol connected".to_string());
       Self::snapshot_from_locked(&locked)
     };
     #[cfg(mobile)]
@@ -413,7 +413,7 @@ impl SessionManager {
     } else {
       let snap = {
         let mut locked = self.inner.lock().await;
-        locked.notice = Some("收到 Cue 授权回调，但未匹配到待登录账号，请在对应 Cue 账号下重试或粘贴 Token".to_string());
+        locked.notice = Some("Received Cue callback, but no pending account matched — retry or paste Token".to_string());
         Self::snapshot_from_locked(&locked)
       };
       self.emit_snapshot(app, &snap);
@@ -421,7 +421,7 @@ impl SessionManager {
     };
 
     let res = if expired {
-      Err("等待浏览器授权超过 10 分钟，请重新登录".to_string())
+      Err("Browser sign-in timed out after 10 minutes — please try again".to_string())
     } else {
       match self
         .resolve_cue_callback_token(&target_uuid, callback_url, expected_nonce.as_deref())
@@ -463,7 +463,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     #[cfg(any(desktop, target_os = "android"))]
     {
       let mut state = self.cue_login_state.lock().unwrap();
@@ -496,7 +496,7 @@ impl SessionManager {
       return;
     };
     if expires_at <= std::time::Instant::now() {
-      self.finish_hark_oauth_error(app, &uuid, "等待浏览器授权超过 10 分钟，请重新登录".to_string()).await;
+      self.finish_hark_oauth_error(app, &uuid, "Browser sign-in timed out after 10 minutes — please try again".to_string()).await;
       return;
     }
 
@@ -545,7 +545,7 @@ impl SessionManager {
                 }
                 #[cfg(mobile)]
                 {
-                  locked.notice = Some("Hark Google 登录成功，正在打开账号…".to_string());
+                  locked.notice = Some("Hark Google sign-in succeeded; opening account…".to_string());
                 }
                 Self::snapshot_from_locked(&locked)
               };
@@ -600,7 +600,7 @@ impl SessionManager {
               if locked.hark_browser_waiting_uuid.as_deref() == Some(uuid.as_str()) {
                 locked.hark_browser_waiting_uuid = None;
               }
-              locked.notice = Some("Hark Google 登录成功，正在打开账号…".to_string());
+              locked.notice = Some("Hark Google sign-in succeeded; opening account…".to_string());
               Self::snapshot_from_locked(&locked)
             };
             self.emit_snapshot(app, &snap);
@@ -623,7 +623,7 @@ impl SessionManager {
 
     if let Some(err) = payload.error {
       self
-        .finish_hark_oauth_error(app, &uuid, format!("Hark 授权失败: {err}"))
+        .finish_hark_oauth_error(app, &uuid, format!("Hark authorization failed: {err}"))
         .await;
     }
   }
@@ -730,7 +730,7 @@ impl SessionManager {
 
     let res = tokio::task::spawn_blocking(move || platform::open_external_browser(&browser_url))
       .await
-      .map_err(|e| format!("拉起系统浏览器失败: {e}"))
+      .map_err(|e| format!("Failed to open system browser: {e}"))
       .and_then(|r| r);
     if let Err(err) = res {
       self.hark_login_state.lock().unwrap().nonces.remove(&nonce);
@@ -743,20 +743,20 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     #[cfg(any(desktop, target_os = "android"))]
     let url = self
       .hark_login_state
       .lock()
       .unwrap()
       .browser_url(&uuid)
-      .ok_or_else(|| "Hark 授权已失效，请返回登录页重试".to_string())?;
+      .ok_or_else(|| "Hark authorization expired; please retry sign-in".to_string())?;
     #[cfg(desktop)]
     {
       let _ = app;
       tokio::task::spawn_blocking(move || platform::open_external_browser(&url))
         .await
-        .map_err(|e| format!("拉起系统浏览器失败: {e}"))??;
+        .map_err(|e| format!("Failed to open system browser: {e}"))??;
     }
     #[cfg(target_os = "android")]
     platform::mobile::open_auth_tab(app, &url).await?;
@@ -766,7 +766,7 @@ impl SessionManager {
         let locked = self.inner.lock().await;
         let account = locked.store.accounts.iter()
           .find(|account| account.provider_id.is_hark() && account.uuid == uuid)
-          .ok_or_else(|| "未找到对应的 Hark 账号".to_string())?;
+          .ok_or_else(|| "Matching Hark account not found".to_string())?;
         Self::resolve_account_effective_proxy(&locked.store, account)?
       };
       self.authenticate_hark_on_ios(app, &uuid, "google", proxy.as_ref()).await;
@@ -779,7 +779,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     {
       let mut state = self.hark_login_state.lock().unwrap();
       state.nonces.retain(|_, pending| pending.uuid != uuid);
@@ -850,7 +850,7 @@ impl SessionManager {
     let open_url = oauth_url.clone();
     let open_res = tokio::task::spawn_blocking(move || platform::open_external_browser(&open_url))
       .await
-      .map_err(|e| format!("拉起系统浏览器任务异常: {e}"))
+      .map_err(|e| format!("System browser launch failed: {e}"))
       .and_then(|r| r);
 
     let snap_opt = {
@@ -864,8 +864,8 @@ impl SessionManager {
         None
       } else {
         locked.notice = Some(match open_res {
-          Ok(()) => "已在系统浏览器打开 Google 授权页；完成授权后本页连接器状态会自动同步（如回调页提示登录，请在系统浏览器登录同一 Muse 账号）".to_string(),
-          Err(err) => format!("拉起系统浏览器完成 Google 授权失败：{err}"),
+          Ok(()) => "Opened Google authorization in system browser; connector status syncs automatically".to_string(),
+          Err(err) => format!("Failed to open system browser for Google auth: {err}"),
         });
         Some(Self::snapshot_from_locked(&locked))
       }
@@ -881,7 +881,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     {
       let locked = self.inner.lock().await;
       if !locked
@@ -890,7 +890,7 @@ impl SessionManager {
         .iter()
         .any(|a| a.provider_id.is_cue() && a.uuid == uuid)
       {
-        return Err("未找到对应的 Cue 账号".to_string());
+        return Err("Matching Cue account not found".to_string());
       }
     }
 
@@ -931,7 +931,7 @@ impl SessionManager {
       #[cfg(desktop)]
       let open_res = tokio::task::spawn_blocking(move || platform::open_external_browser(&auth_url))
         .await
-        .map_err(|err| format!("拉起系统浏览器失败: {err}"))
+        .map_err(|err| format!("Failed to open system browser: {err}"))
         .and_then(|r| r);
       #[cfg(target_os = "android")]
       let open_res = platform::mobile::open_auth_tab(app, &auth_url).await;
@@ -964,7 +964,7 @@ impl SessionManager {
             let mut locked = mgr_bg.inner.lock().await;
             if locked.cue_browser_waiting_uuid.as_deref() == Some(uuid_bg.as_str()) {
               locked.cue_browser_waiting_uuid = None;
-              locked.notice = Some("等待浏览器授权超过 10 分钟，请重新登录".to_string());
+              locked.notice = Some("Browser sign-in timed out after 10 minutes — please try again".to_string());
               #[cfg(desktop)]
               Self::apply_desktop_layout_locked(&app_bg, &locked);
               Some(Self::snapshot_from_locked(&locked))
@@ -983,7 +983,7 @@ impl SessionManager {
     #[cfg(not(any(target_os = "macos", windows, target_os = "ios", target_os = "android")))]
     {
       let _ = (app, nonce);
-      Err("当前平台请点击「打开系统浏览器登录」，登录后粘贴 Token 或 Cookie".to_string())
+      Err("Click Open System Browser to sign in, then paste Token or Cookies".to_string())
     }
   }
 
@@ -993,7 +993,7 @@ impl SessionManager {
     raw_uuid: &str,
     raw_input: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let trimmed = raw_input.trim();
     if trimmed.starts_with("cue://") || trimmed.starts_with("cuedev://") {
       let tok = self.resolve_cue_callback_token(&uuid, trimmed, None).await?;
@@ -1657,7 +1657,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey {
       provider_id: ProviderId::cue(),
       uuid: uuid.clone(),
@@ -1669,7 +1669,7 @@ impl SessionManager {
         .accounts
         .iter()
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-        .ok_or_else(|| "未找到对应的 Cue 账号".to_string())?;
+        .ok_or_else(|| "Matching Cue account not found".to_string())?;
       (
         Self::resolve_account_effective_proxy(&locked.store, acc)?,
         acc.auth_state == AuthState::Authenticated,
@@ -1706,7 +1706,7 @@ impl SessionManager {
             resolved_id,
             None,
             identity.avatar,
-            Some(identity.quota_text.unwrap_or_else(|| "协议已连接".to_string())),
+            Some(identity.quota_text.unwrap_or_else(|| "Protocol connected".to_string())),
             identity.quota_percent,
             identity.quota_detail,
           )
@@ -1850,7 +1850,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey {
       provider_id: ProviderId::cue(),
       uuid: uuid.clone(),
@@ -1862,7 +1862,7 @@ impl SessionManager {
         .accounts
         .iter()
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-        .ok_or_else(|| "未找到对应的 Cue 账号".to_string())?;
+        .ok_or_else(|| "Matching Cue account not found".to_string())?;
       Self::resolve_account_effective_proxy(&locked.store, acc)?
     };
     let cookie_header = self.read_cue_cookie_header_for_key(app, &key).await?;
@@ -1906,7 +1906,7 @@ impl SessionManager {
     raw_uuid: &str,
     raw_agent_uid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let agent_uid = raw_agent_uid.trim().to_string();
     if agent_uid.is_empty() {
       return Err("无效的 Cue Agent 标识".to_string());
@@ -1920,7 +1920,7 @@ impl SessionManager {
         .accounts
         .iter()
         .position(|a| a.provider_id.is_cue() && a.uuid == uuid)
-        .ok_or_else(|| "未找到对应的 Cue 账号".to_string())?;
+        .ok_or_else(|| "Matching Cue account not found".to_string())?;
       let target_agent = locked.store.accounts[acc_idx]
         .cue_agents
         .iter()
@@ -1982,7 +1982,7 @@ impl SessionManager {
     raw_session_uid: Option<&str>,
     raw_role_prompt: Option<&str>,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let name: String = raw_name.trim().chars().take(48).collect();
     if name.is_empty() {
       return Err("角色名称不能为空".to_string());
@@ -2012,7 +2012,7 @@ impl SessionManager {
         .accounts
         .iter_mut()
         .find(|a| a.provider_id.is_cue() && a.uuid == uuid)
-        .ok_or_else(|| "未找到对应的 Cue 账号".to_string())?;
+        .ok_or_else(|| "Matching Cue account not found".to_string())?;
 
       let target_uid = clean_role_id
         .map(ToString::to_string)
@@ -2069,7 +2069,7 @@ impl SessionManager {
     raw_uuid: &str,
     raw_role_id: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let role_id = raw_role_id.trim();
     let deleted_topic_id = format!("cue-agent-{role_id}");
     let (next_active_to_select, snap) = {
@@ -2079,7 +2079,7 @@ impl SessionManager {
         .accounts
         .iter_mut()
         .find(|a| a.provider_id.is_cue() && a.uuid == uuid)
-        .ok_or_else(|| "未找到对应的 Cue 账号".to_string())?;
+        .ok_or_else(|| "Matching Cue account not found".to_string())?;
       let was_active = acc.active_cue_agent_uid.as_deref() == Some(role_id);
       acc.cue_agents.retain(|p| !(p.is_custom && p.agent_uid == role_id));
       let next_active = if was_active {
@@ -2127,7 +2127,7 @@ impl SessionManager {
     &self,
     raw_uuid: &str,
   ) -> Result<XiaodouQrStartResult, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let proxy_url = {
       let locked = self.inner.lock().await;
       let acc = locked
@@ -2152,7 +2152,7 @@ impl SessionManager {
     raw_uuid: &str,
     token: &str,
   ) -> Result<XiaodouQrPollResult, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey {
       provider_id: ProviderId::xiaodou(),
       uuid: uuid.clone(),
@@ -2252,7 +2252,7 @@ impl SessionManager {
     raw_uuid: &str,
     mobile: &str,
   ) -> Result<XiaodouSmsSendResponse, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let proxy_url = {
       let locked = self.inner.lock().await;
       let acc = locked
@@ -2287,7 +2287,7 @@ impl SessionManager {
     mobile: &str,
     code: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey {
       provider_id: ProviderId::xiaodou(),
       uuid: uuid.clone(),
@@ -2354,7 +2354,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let parsed_uuid = Uuid::parse_str(&uuid).map_err(|err| format!("非法 UUID: {err}"))?;
     let key = AccountKey {
       provider_id: ProviderId::xiaodou(),
@@ -2363,7 +2363,7 @@ impl SessionManager {
     let sso_url =
       Url::parse("https://accounts.doubao.com/").map_err(|_| "小豆认证地址无效".to_string())?;
     let spec = resolve_provider(&key.provider_id)
-      .ok_or_else(|| "未找到对应的服务配置".to_string())?;
+      .ok_or_else(|| "Provider configuration not found".to_string())?;
 
     let (proxy_url, timezone, profile_dir, account) = {
       let locked = self.inner.lock().await;
@@ -2595,7 +2595,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let key = AccountKey {
       provider_id: ProviderId::xiaodou(),
       uuid,
@@ -2735,7 +2735,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let proxy_url = {
       let locked = self.inner.lock().await;
       let acc = locked
@@ -2981,7 +2981,7 @@ impl SessionManager {
       let open_url = auth_url.clone();
       tokio::task::spawn_blocking(move || platform::open_external_browser(&open_url))
         .await
-        .map_err(|e| format!("拉起系统浏览器失败: {e}"))??;
+        .map_err(|e| format!("Failed to open system browser: {e}"))??;
     }
     #[cfg(mobile)]
     {
@@ -2998,7 +2998,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     self.cancel_pending_dot_oauth_for_uuid(&uuid);
     let snap = {
       let mut locked = self.inner.lock().await;
@@ -3018,7 +3018,7 @@ impl SessionManager {
     raw_uuid: &str,
     raw_input: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     let proxy_url = {
       let locked = self.inner.lock().await;
       let acc = locked
@@ -3105,7 +3105,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     #[cfg(not(desktop))]
     {
       let _ = (app, uuid);
@@ -3149,7 +3149,7 @@ impl SessionManager {
         let open_url = login_url.clone();
         tokio::task::spawn_blocking(move || platform::open_external_browser(&open_url))
           .await
-          .map_err(|e| format!("拉起系统浏览器失败: {e}"))??;
+          .map_err(|e| format!("Failed to open system browser: {e}"))??;
       }
 
       let can_auto_monitor = bridge_tab_id.is_some()
@@ -3369,7 +3369,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "Invalid account UUID".to_string())?;
     self.cancel_pending_gemini_browser_login_for_uuid(&uuid);
     let snap = {
       let mut locked = self.inner.lock().await;

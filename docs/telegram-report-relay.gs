@@ -18,6 +18,22 @@
 const BOT_TOKEN = "PASTE_YOUR_TELEGRAM_BOT_TOKEN_HERE";
 const ADMIN_CHAT_ID = "PASTE_YOUR_NUMERIC_MAIN_TELEGRAM_CHAT_ID_HERE";
 
+function sendTelegramPhoto(chatId, base64Data, filename, caption) {
+  const cleanB64 = String(base64Data || "").replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
+  const bytes = Utilities.base64Decode(cleanB64);
+  const blob = Utilities.newBlob(bytes, "image/jpeg", String(filename || "screenshot.jpg"));
+  const tgUrl = "https://api.telegram.org/bot" + BOT_TOKEN + "/sendPhoto";
+  return UrlFetchApp.fetch(tgUrl, {
+    method: "post",
+    payload: {
+      chat_id: String(chatId),
+      photo: blob,
+      caption: String(caption || "").slice(0, 1020),
+    },
+    muteHttpExceptions: true,
+  });
+}
+
 function sendTelegram(chatId, text) {
   const tgUrl = "https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage";
   return UrlFetchApp.fetch(tgUrl, {
@@ -120,7 +136,30 @@ function doPost(e) {
       "━━━━━━━━━━━━━━\n" +
       diag;
 
-    const tgResp = sendTelegram(ADMIN_CHAT_ID, text);
+    let tgResp = null;
+    if (data.screenshotBase64 && String(data.screenshotBase64).length > 32) {
+      try {
+        tgResp = sendTelegramPhoto(
+          ADMIN_CHAT_ID,
+          data.screenshotBase64,
+          data.screenshotName || "screenshot.jpg",
+          text
+        );
+        const photoCode = tgResp.getResponseCode();
+        if (photoCode >= 200 && photoCode < 300) {
+          if (text.length > 1000) {
+            sendTelegram(ADMIN_CHAT_ID, text);
+          }
+          return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(
+            ContentService.MimeType.JSON
+          );
+        }
+      } catch (_photoErr) {
+        // Fall through to text-only sendMessage
+      }
+    }
+
+    tgResp = sendTelegram(ADMIN_CHAT_ID, text);
     const tgCode = tgResp.getResponseCode();
     if (tgCode >= 200 && tgCode < 300) {
       return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(

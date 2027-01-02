@@ -1140,7 +1140,8 @@ html[data-theme="dark"],
 }
 
 .ph-variant-mobile .ph-scroll {
-  padding-bottom: 92px;
+  padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--android-nav-bottom, 16px)) + 84px);
+  overscroll-behavior-y: contain;
 }
 
 /* Mobile 5-Tab Bottom Navigation refinement */
@@ -1179,10 +1180,43 @@ html[data-theme="dark"],
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(env(safe-area-inset-top, 0px), 12px) 12px max(env(safe-area-inset-bottom, 0px), 12px);
+  padding: max(env(safe-area-inset-top, 0px), 12px) 12px calc(max(env(safe-area-inset-bottom, 0px), var(--android-nav-bottom, 16px)) + 12px);
   background: rgba(10, 14, 22, 0.86);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  overscroll-behavior: contain;
+}
+
+/* On desktop, keep the 56px topbar + window min/max/close controls usable while locked */
+.wx-desktop .ph-lock-overlay,
+.wx-desktop .ph-modal-backdrop {
+  top: 56px !important;
+  z-index: 99990 !important;
+}
+
+.wx-desktop.is-pin-locked .lg-topbar-nav-chips,
+.wx-desktop.is-pin-locked .glass-topbar-right > :not(.wx-win-controls) {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.wx-desktop.is-pin-locked .glass-topbar,
+.wx-desktop.is-pin-locked .wx-win-controls,
+.wx-desktop.is-pin-locked .wx-win-controls button {
+  pointer-events: auto !important;
+  position: relative;
+  z-index: 99995;
+}
+
+@keyframes phModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .ph-lock-card,
@@ -1195,6 +1229,7 @@ html[data-theme="dark"],
   border-radius: 24px;
   padding: 24px 20px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+  animation: phModalIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ph-lock-card {
@@ -2320,4 +2355,111 @@ html[data-theme="dark"] .ph-brand-telegram,
   font-size: 12px;
   color: var(--ph-text-muted);
   line-height: 1.48;
+}
+
+/* v0.9.19: 1-tap Rename button, EN/BN language pill, opening feedback & GPU smoothness */
+.ph-rename-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: 1px solid var(--ph-border);
+  background: transparent;
+  color: var(--ph-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease, transform 140ms ease;
+}
+.ph-rename-btn:hover {
+  background: var(--ph-accent-soft);
+  color: var(--ph-accent);
+  border-color: var(--ph-accent);
+}
+.ph-rename-btn:active {
+  transform: scale(0.92);
+}
+
+.ph-lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--ph-border-strong);
+  background: var(--ph-surface-2, rgba(148, 163, 184, 0.12));
+  color: var(--ph-text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+.ph-lang-toggle:hover {
+  border-color: var(--ph-accent);
+  color: var(--ph-accent);
+}
+.ph-lang-toggle:active {
+  transform: scale(0.95);
+}
+
+.ph-account-card,
+.ph-action-tile,
+.ph-btn,
+.ph-icon-btn,
+.ph-rename-btn,
+.ph-relogin-btn,
+.ph-delete-btn,
+.ph-lang-toggle,
+.ph-key-btn {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.ph-account-card {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, background 160ms ease, opacity 140ms ease;
+}
+.ph-account-card:active {
+  transform: scale(0.985);
+}
+.ph-account-card.is-opening {
+  opacity: 0.72;
+  transform: scale(0.98);
+  border-color: var(--ph-accent);
+}
+
+.ph-scroll {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ph-modal-card {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.ph-variant-mobile .ph-mobile-topbar,
+.ph-variant-mobile .ph-hero-card,
+.ph-variant-mobile .ph-lock-overlay {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-account-card,
+  .ph-action-tile,
+  .ph-btn,
+  .ph-icon-btn,
+  .ph-rename-btn,
+  .ph-relogin-btn,
+  .ph-delete-btn,
+  .ph-lang-toggle,
+  .ph-lock-card,
+  .ph-modal-card {
+    animation: none !important;
+    transition: none !important;
+  }
 }

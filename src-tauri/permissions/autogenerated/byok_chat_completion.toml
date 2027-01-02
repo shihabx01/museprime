@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-byok-chat-completion"
+description = "Enables the byok_chat_completion command without any pre-configured scope."
+commands.allow = ["byok_chat_completion"]
+
+[[permission]]
+identifier = "deny-byok-chat-completion"
+description = "Denies the byok_chat_completion command without any pre-configured scope."
+commands.deny = ["byok_chat_completion"]

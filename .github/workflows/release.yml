@@ -174,12 +174,25 @@ jobs:
       - run: npm ci
       - run: npm run tauri -- android init --ci --skip-targets-install
 
-      - name: Patch Gradle release signing & compressed jniLibs
+      - name: Patch Gradle SDK, 16KB packaging & v1/v2/v3 signing
+        env:
+          VER: ${{ needs.version.outputs.version }}
         run: |
           python3 - <<'PYEOF'
-          import pathlib
+          import os, pathlib, re
           f = pathlib.Path("src-tauri/gen/android/app/build.gradle.kts")
           s = f.read_text()
+          # Force stable compileSdk = 36 / targetSdk = 35 / minSdk = 24 (never prerelease Android 17 / API 37)
+          s = re.sub(r'^\s*compileSdkPreview\s*=\s*[^\n]*\n?', '', s, flags=re.MULTILINE)
+          s = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 36', s)
+          s = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 35', s)
+          s = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 24', s)
+          # Ensure monotonic versionCode matching 0.9.XX -> 90XX
+          ver = os.environ["VER"]
+          parts = ver.split(".")
+          vc = int(parts[0]) * 1_000_000 + int(parts[1]) * 1_000 + int(parts[2])
+          if re.search(r'versionCode\s*=\s*\d+', s):
+              s = re.sub(r'versionCode\s*=\s*\d+', f'versionCode = {vc}', s)
           if "keystore.properties" not in s:
               assert "import java.util.Properties" in s, "Expected import java.util.Properties in build.gradle.kts"
               assert "android {" in s, "Expected 'android {' block in build.gradle.kts"
@@ -187,7 +200,7 @@ jobs:
               s = s.replace("android {", '''android {
               packaging {
                   jniLibs {
-                      useLegacyPackaging = true
+                      useLegacyPackaging = false
                   }
               }
               signingConfigs {
@@ -199,13 +212,20 @@ jobs:
                       storePassword = props.getProperty("storePassword")
                       keyAlias = props.getProperty("keyAlias")
                       keyPassword = props.getProperty("keyPassword")
+                      enableV1Signing = true
+                      enableV2Signing = true
+                      enableV3Signing = true
                   }
               }''', 1)
               s = s.replace('getByName("release") {', 'getByName("release") { signingConfig = signingConfigs.getByName("release")', 1)
-              f.write_text(s)
+          f.write_text(s)
           text = f.read_text()
+          assert 'compileSdk = 36' in text, "compileSdk = 36 patch failed"
+          assert 'targetSdk = 35' in text, "targetSdk = 35 patch failed"
           assert 'signingConfig = signingConfigs.getByName("release")' in text, "Release signingConfig patch failed"
-          assert 'useLegacyPackaging = true' in text, "useLegacyPackaging patch failed"
+          assert 'useLegacyPackaging = false' in text, "useLegacyPackaging = false patch failed"
+          assert 'enableV3Signing = true' in text, "enableV3Signing patch failed"
+          print(f"Patched build.gradle.kts: compileSdk=36, targetSdk=35, minSdk=24, versionCode={vc}, 16KB jniLibs, v1+v2+v3 signing")
           PYEOF
 
       - name: Configure permanent signing keystore
@@ -230,6 +250,7 @@ jobs:
       - name: Build universal signed APK (ARM64 + ARMv7a)
         env:
           SINGBOX_ANDROID_ABIS: arm64-v8a,armeabi-v7a
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384
           MUSEPRIME_REPORT_WEBHOOK_URL: ${{ secrets.MUSEPRIME_REPORT_WEBHOOK_URL }}
         run: npm run tauri -- android build --apk --target aarch64 --target armv7 --ci
 
@@ -248,7 +269,8 @@ jobs:
             exit 1
           fi
           echo "Using signed APK: $apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$apk" | tail -n 30
           echo "Verifying both arm64-v8a and armeabi-v7a native libraries are bundled:"
           unzip -l "$apk" | grep -E "lib/(arm64-v8a|armeabi-v7a)/lib(museprime_lib|diehao_sing_box)\.so"
           for expected in \
@@ -261,6 +283,82 @@ jobs:
               exit 1
             fi
           done
+          python3 - "$apk" "$VER" <<'PY'
+          import struct, sys, zipfile
+          apk_path, ver = sys.argv[1], sys.argv[2]
+          parts = ver.split(".")
+          expected_vc = int(parts[0]) * 1_000_000 + int(parts[1]) * 1_000 + int(parts[2])
+          raw = open(apk_path, "rb").read()
+          with zipfile.ZipFile(apk_path) as z:
+              for info in z.infolist():
+                  if info.filename.startswith("lib/arm64-v8a/") and info.filename.endswith(".so"):
+                      lfh = info.header_offset
+                      _, _, _, comp, _, _, _, _, _, nlen, elen = struct.unpack_from("<IHHHHHIIIHH", raw, lfh)
+                      data_off = lfh + 30 + nlen + elen
+                      assert comp == 0, f"{info.filename} must be uncompressed (comp=0), got {comp}"
+                      assert data_off % 16384 == 0, f"{info.filename} data_off={data_off} is not 16KB aligned"
+                      data = z.read(info.filename)
+                      e_phoff = struct.unpack_from("<Q", data, 32)[0]
+                      e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
+                      for i in range(e_phnum):
+                          off = e_phoff + i * e_phentsize
+                          p_type = struct.unpack_from("<I", data, off)[0]
+                          p_align = struct.unpack_from("<Q", data, off + 48)[0]
+                          if p_type == 1:
+                              assert p_align >= 0x4000, f"{info.filename} PT_LOAD p_align={hex(p_align)} < 0x4000"
+                      print(f"OK 16KB aligned: {info.filename} (data_off={data_off}, comp=0, PT_LOAD>=0x4000)")
+              mdata = z.read("AndroidManifest.xml")
+              pos, strings, attrs = 8, [], {}
+              while pos < len(mdata):
+                  ctype, hsize, csize = struct.unpack_from("<HHI", mdata, pos)
+                  if ctype == 0x0001:
+                      scount, _, flags, sstart, _ = struct.unpack_from("<IIIII", mdata, pos + 8)
+                      utf8 = bool(flags & (1 << 8))
+                      offsets = struct.unpack_from(f"<{scount}I", mdata, pos + hsize)
+                      for off in offsets:
+                          p = pos + sstart + off
+                          if utf8:
+                              n = mdata[p]; p += 1
+                              if n & 0x80: n = ((n & 0x7f) << 8) | mdata[p]; p += 1
+                              blen = mdata[p]; p += 1
+                              if blen & 0x80: blen = ((blen & 0x7f) << 8) | mdata[p]; p += 1
+                              strings.append(mdata[p:p+blen].decode("utf-8", "replace"))
+                          else:
+                              n = struct.unpack_from("<H", mdata, p)[0]; p += 2
+                              if n & 0x8000: n = ((n & 0x7fff) << 16) | struct.unpack_from("<H", mdata, p)[0]; p += 2
+                              strings.append(mdata[p:p+n*2].decode("utf-16-le", "replace"))
+                  elif ctype == 0x0102:
+                      _, name_i, astart, asize, acount = struct.unpack_from("<IIHHH", mdata, pos + 16)
+                      tag = strings[name_i] if name_i < len(strings) else ""
+                      if tag in ("manifest", "uses-sdk", "application"):
+                          ap = pos + 16 + astart
+                          for _ in range(acount):
+                              _, aname, _, _, _, atype, adata = struct.unpack_from("<IIIHBBI", mdata, ap)
+                              k = strings[aname] if aname < len(strings) else ""
+                              attrs[f"{tag}.{k}"] = strings[adata] if atype == 3 and adata < len(strings) else adata
+                              ap += asize
+                  pos += csize
+              print("Manifest checks:", {k: attrs.get(k) for k in ("manifest.compileSdkVersion", "uses-sdk.targetSdkVersion", "uses-sdk.minSdkVersion", "manifest.versionCode", "application.extractNativeLibs")})
+              assert attrs.get("manifest.compileSdkVersion") == 36, f"Expected compileSdkVersion=36, got {attrs.get('manifest.compileSdkVersion')}"
+              assert attrs.get("uses-sdk.targetSdkVersion") == 35, f"Expected targetSdkVersion=35, got {attrs.get('uses-sdk.targetSdkVersion')}"
+              assert attrs.get("uses-sdk.minSdkVersion") == 24, f"Expected minSdkVersion=24, got {attrs.get('uses-sdk.minSdkVersion')}"
+              assert attrs.get("manifest.versionCode") == expected_vc, f"Expected versionCode={expected_vc}, got {attrs.get('manifest.versionCode')}"
+              assert attrs.get("application.extractNativeLibs") == 0, f"Expected extractNativeLibs=0 (false), got {attrs.get('application.extractNativeLibs')}"
+          idx = raw.rfind(b"APK Sig Block 42")
+          assert idx != -1, "Missing APK Sig Block 42"
+          block_sz = struct.unpack_from("<Q", raw, idx - 8)[0]
+          pos = idx + 16 - block_sz - 8 + 8
+          end = idx - 8
+          ids = set()
+          while pos + 12 <= end:
+              plen = struct.unpack_from("<Q", raw, pos)[0]
+              pid = struct.unpack_from("<I", raw, pos + 8)[0]
+              ids.add(pid)
+              pos += 8 + plen
+          print("APK signing block IDs:", [hex(x) for x in sorted(ids)])
+          assert 0x7109871a in ids, "Missing APK Signature Scheme v2"
+          assert 0xf05368c0 in ids, "Missing APK Signature Scheme v3"
+          PY
           cp "$apk" "out/MusePrime_${VER}_android.apk"
           ls -lh out
 

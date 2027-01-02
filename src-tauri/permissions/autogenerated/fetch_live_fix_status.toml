@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fetch-live-fix-status"
+description = "Enables the fetch_live_fix_status command without any pre-configured scope."
+commands.allow = ["fetch_live_fix_status"]
+
+[[permission]]
+identifier = "deny-fetch-live-fix-status"
+description = "Denies the fetch_live_fix_status command without any pre-configured scope."
+commands.deny = ["fetch_live_fix_status"]

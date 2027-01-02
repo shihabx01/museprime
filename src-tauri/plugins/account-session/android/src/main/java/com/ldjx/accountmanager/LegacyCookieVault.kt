@@ -133,8 +133,16 @@ object LegacyCookieVault {
                     val value = trimmed.substring(eq + 1).trim()
                     if (name.isEmpty()) continue
                     val prevHeader = existingHost.optString(name, "")
+                    val isGoogleHost = hostUrl.contains("google.com", ignoreCase = true)
+                    val isGoogleSharedCookie = isGoogleHost && (
+                        name in setOf("SID", "HSID", "SSID", "APISID", "SAPISID", "NID", "SIDCC", "OSID") ||
+                            name.startsWith("__Secure-1P") ||
+                            name.startsWith("__Secure-3P")
+                    )
                     val header = if (prevHeader.startsWith("$name=$value;") || prevHeader == "$name=$value") {
                         prevHeader
+                    } else if (isGoogleSharedCookie && secure) {
+                        "$name=$value; Domain=.google.com; Path=/; Secure; SameSite=None"
                     } else if (secure) {
                         "$name=$value; Path=/; Secure"
                     } else {

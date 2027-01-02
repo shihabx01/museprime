@@ -1199,6 +1199,45 @@ impl SessionManager {
         }
       }
     }
+    // Migrate legacy Desktop built-in Gemini accounts to a custom provider without changing UUID/profile dir
+    let has_legacy_gemini = loaded.store.accounts.iter().any(|acc| acc.provider_id.is_gemini());
+    if has_legacy_gemini {
+      let target_custom_id = loaded
+        .store
+        .custom_providers
+        .iter()
+        .find(|p| p.entry_url.to_ascii_lowercase().contains("gemini.google.com"))
+        .map(|p| p.id.clone())
+        .unwrap_or_else(|| {
+          let new_id = "custom-gemini".to_string();
+          loaded.store.custom_providers.push(CustomProviderRecord {
+            id: new_id.clone(),
+            name: "Gemini".to_string(),
+            short_name: "Gemini".to_string(),
+            entry_url: "https://gemini.google.com/".to_string(),
+            allowed_hosts: vec![
+              "gemini.google.com".to_string(),
+              "accounts.google.com".to_string(),
+              "google.com".to_string(),
+              "*".to_string(),
+            ],
+            created_at_ms: now_ms(),
+          });
+          startup_store_dirty = true;
+          new_id
+        });
+      if let Some(target_pid) = ProviderId::parse(&target_custom_id) {
+        for acc in &mut loaded.store.accounts {
+          if acc.provider_id.is_gemini() {
+            acc.provider_id = target_pid.clone();
+            acc.auth_state = AuthState::Authenticated;
+            acc.cookie_expires_at_ms = None;
+            acc.cookie_session_only = false;
+            startup_store_dirty = true;
+          }
+        }
+      }
+    }
     crate::providers::sync_custom_providers(&loaded.store.custom_providers);
     for acc in &mut loaded.store.accounts {
       if acc.provider_id.is_dot() && !acc.lightweight_chat {
@@ -1218,7 +1257,7 @@ impl SessionManager {
             acc.alias = resolve_provider(&acc.provider_id)
               .map(|s| s.info.short_name)
               .filter(|s| !s.trim().is_empty())
-              .unwrap_or_else(|| "自定义账号".to_string());
+              .unwrap_or_else(|| "Custom account".to_string());
             acc.auto_alias = false;
           }
           startup_store_dirty = true;
@@ -1902,7 +1941,7 @@ impl SessionManager {
               .and_then(|v| v.as_str())
               .map(str::trim)
               .filter(|s| !s.is_empty())
-              .unwrap_or_else(|| mgr.notification_text("网页会话收到新回复", "New reply in the web session"))
+              .unwrap_or_else(|| mgr.notification_text("New reply in web session", "New reply in the web session"))
               .to_string();
             mgr
               .notify_ai_reply(
@@ -1934,25 +1973,25 @@ impl SessionManager {
     self.main_window_focused.store(focused, Ordering::SeqCst);
   }
 
-  pub fn set_ui_language(&self, english: bool) {
-    self.ui_english.store(english, Ordering::Relaxed);
+  pub fn set_ui_language(&self, _english: bool) {
+    self.ui_english.store(true, Ordering::Relaxed);
   }
 
-  fn notification_text<'a>(&self, chinese: &'a str, english: &'a str) -> &'a str {
-    if self.ui_english.load(Ordering::Relaxed) { english } else { chinese }
+  fn notification_text<'a>(&self, _chinese: &'a str, english: &'a str) -> &'a str {
+    english
   }
 
   #[cfg_attr(not(has_local_extensions), allow(dead_code))]
-  pub(crate) fn format_notification_preview(content: &str, has_media: bool, english: bool) -> String {
+  pub(crate) fn format_notification_preview(content: &str, has_media: bool, _english: bool) -> String {
     let collapsed = content.split_whitespace().collect::<Vec<_>>().join(" ");
     let trimmed = collapsed.trim();
     if trimmed.is_empty() {
-      return match (has_media, english) {
-        (true, true) => "[Image or attachment received]",
-        (false, true) => "New reply received",
-        (true, false) => "[收到图片/附件回复]",
-        (false, false) => "收到新回复",
-      }.to_string();
+      return if has_media {
+        "[Image or attachment received]"
+      } else {
+        "New reply received"
+      }
+      .to_string();
     }
     let mut chars = trimmed.chars();
     let head: String = chars.by_ref().take(80).collect();
@@ -2145,7 +2184,7 @@ impl SessionManager {
           &provider_label,
           "logged_out",
           self.notification_text(
-            "登录态已失效，请在看板中重新登录或切换其他可用账号",
+            "Session expired — please sign in again or switch to another account",
             "Your session has expired. Sign in again or switch to another account.",
           ),
         )
@@ -2164,7 +2203,7 @@ impl SessionManager {
           &provider_label,
           "quota_depleted",
           self.notification_text(
-            "当前账号额度已耗尽，建议在看板中一键切换到其他可用账号",
+            "Account quota exhausted — switch to another account in Prime Hub",
             "This account has reached its usage limit. Switch to another account.",
           ),
         )
@@ -2178,12 +2217,12 @@ impl SessionManager {
       if exp <= now || exp.saturating_sub(now) <= 24 * 3600 * 1000 {
         let msg = if exp <= now {
           self.notification_text(
-            "Cookie 已过期，请及时刷新或重新登录",
+            "Cookies expired — please refresh or sign in again",
             "Your cookies have expired. Refresh or sign in again.",
           )
         } else {
           self.notification_text(
-            "Cookie 将在 24 小时内过期，建议提前续签",
+            "Cookies expire within 24 hours — please refresh soon",
             "Your cookies expire within 24 hours.",
           )
         };
@@ -2211,18 +2250,18 @@ impl SessionManager {
   ) -> Result<(), String> {
     if !enable_popup && !enable_sound {
       return Err(self.notification_text(
-        "请至少开启「系统弹窗通知」或「提示音」中的一项",
+        "Enable either System Notifications or Sound Alert first",
         "Enable system notifications or a notification sound.",
       ).to_string());
     }
-    let title = self.notification_text("MusePrime · 通知测试", "MusePrime · Test notification");
-    let body = self.notification_text("AI 回复通知已启用", "AI reply notifications are enabled.");
+    let title = self.notification_text("MusePrime · Test notification", "MusePrime · Test notification");
+    let body = self.notification_text("AI reply notifications are enabled.", "AI reply notifications are enabled.");
     let permission_error = self.notification_text(
-      "系统通知权限未授予，请在系统设置中允许「MusePrime」发送通知",
+      "Notification permission denied — allow MusePrime in system settings",
       "Allow notifications for MusePrime in your system settings.",
     );
-    let send_error = self.notification_text("发送测试通知失败", "Failed to send test notification");
-    let task_error = self.notification_text("通知任务异常", "Notification task failed");
+    let send_error = self.notification_text("Failed to send test notification", "Failed to send test notification");
+    let task_error = self.notification_text("Notification task failed", "Notification task failed");
     let payload = AiReplyNotificationPayload {
       kind: "test".to_string(),
       title: title.to_string(),
@@ -2293,7 +2332,7 @@ impl SessionManager {
             active: false,
             step: 0,
             max_steps: 0,
-            action: "已触发急停".to_string(),
+            action: "Emergency stop triggered".to_string(),
             target_name: String::new(),
           },
         );
@@ -2319,11 +2358,11 @@ impl SessionManager {
           Self::toggle_main_window(app_cb);
         }
       })
-      .map_err(|e| format!("快捷键格式无效或已被其他应用占用: {e}"))?;
+      .map_err(|e| format!("Invalid shortcut or already in use: {e}"))?;
       Ok(true)
     })
     .await
-    .map_err(|e| format!("应用全局快捷键中断: {e}"))?
+    .map_err(|e| format!("Global shortcut interrupted: {e}"))?
   }
 
   pub(crate) fn snapshot_from_locked(locked: &InnerState) -> ManagerSnapshot {
@@ -2462,7 +2501,7 @@ impl SessionManager {
       let proxy_url = if expand_rand {
         n.url
       } else {
-        let port = n.url.port().ok_or_else(|| "订阅节点缺少本地端口".to_string())?;
+        let port = n.url.port().ok_or_else(|| "Subscription node is missing a local port".to_string())?;
         Url::parse(&format!("socks5h://127.0.0.1:{port}")).map_err(|error| error.to_string())?
       };
       #[cfg(desktop)]
@@ -2537,7 +2576,7 @@ impl SessionManager {
         )?;
         return Ok(Some(local_url));
       }
-      return Err("绑定的代理池没有可用节点".to_string());
+      return Err("Bound proxy pool has no available nodes".to_string());
     }
     if let Some(raw_proxy) = proxy_url.map(str::trim).filter(|s| !s.is_empty()) {
       let expanded = platform::resolve_proxy_url_template_with_session(
@@ -2582,9 +2621,9 @@ impl SessionManager {
         return Ok(Some(local_url));
       }
       if let Some(err) = crate::singbox_sidecar::last_sync_error() {
-        return Err(format!("代理池内核未就绪，已阻止直连（{err}）"));
+        return Err(format!("Proxy pool engine not ready; direct connection blocked ({err})"));
       }
-      return Err("绑定的代理池或指定节点不可用，已阻止直连".to_string());
+      return Err("Bound proxy pool or node is unavailable; direct connection blocked".to_string());
     }
     let resolved_single = platform::resolve_proxy_url_template_with_session(
       account.proxy_url.as_deref().unwrap_or_default(),
@@ -2616,7 +2655,7 @@ impl SessionManager {
       )
       .is_some()
       {
-        return Err("中转链式代理未就绪，已阻止绕过中转直连".to_string());
+        return Err("Relay proxy is not ready; direct bypass blocked".to_string());
       }
     }
     platform::parse_account_proxy(&resolved_single)
@@ -2694,15 +2733,15 @@ impl SessionManager {
             && start_s.bytes().all(|b| b.is_ascii_digit())
             && end_s.bytes().all(|b| b.is_ascii_digit())
           {
-            let start_p: u16 = start_s.parse().map_err(|_| format!("端口范围无效: {trimmed}"))?;
-            let end_p: u16 = end_s.parse().map_err(|_| format!("端口范围无效: {trimmed}"))?;
+            let start_p: u16 = start_s.parse().map_err(|_| format!("Invalid port range: {trimmed}"))?;
+            let end_p: u16 = end_s.parse().map_err(|_| format!("Invalid port range: {trimmed}"))?;
             if start_p == 0 || end_p < start_p || end_p - start_p > 100 {
-              return Err(format!("端口范围无效或跨度过大(最多100个): {trimmed}"));
+              return Err(format!("Invalid port range or too wide (max 100): {trimmed}"));
             }
             for port in start_p..=end_p {
               let candidate = format!("{prefix}:{port}");
               let parsed = platform::parse_account_proxy(&candidate)?
-                .ok_or_else(|| format!("代理地址无效: {candidate}"))?;
+                .ok_or_else(|| format!("Invalid proxy URL: {candidate}"))?;
               let normalized = platform::format_account_proxy(&parsed);
               if seen.insert(normalized.clone()) {
                 out.push(normalized);
@@ -2713,14 +2752,14 @@ impl SessionManager {
         }
       }
       let parsed = platform::parse_account_proxy(trimmed)?
-        .ok_or_else(|| format!("代理地址无效: {trimmed}"))?;
+        .ok_or_else(|| format!("Invalid proxy URL: {trimmed}"))?;
       let normalized = platform::format_account_proxy(&parsed);
       if seen.insert(normalized.clone()) {
         out.push(normalized);
       }
     }
     if out.is_empty() {
-      return Err("请至少输入一条有效代理地址".to_string());
+      return Err("Enter at least one valid proxy URL".to_string());
     }
     Ok(out)
   }
@@ -2827,7 +2866,7 @@ impl SessionManager {
   pub async fn load_chat_history(&self, owner: String, before: usize) -> Result<Vec<GroupChatMessage>, String> {
     let directory = self.app_data_dir().await;
     tokio::task::spawn_blocking(move || AccountStorage::history(&directory, &owner, before))
-      .await.map_err(|error| format!("读取历史消息失败：{error}"))?
+      .await.map_err(|error| format!("Failed to load chat history: {error}"))?
   }
 
   pub async fn run_startup_tasks(self: &Arc<Self>, app: &AppHandle) {
@@ -3081,7 +3120,7 @@ impl SessionManager {
         if in_cleanup || !exists {
           locked.store.last_committed = None;
           locked.persist_or_notify(MessageWrites::Unchanged);
-          locked.notice = Some("上次记录的账号键不存在或已清理，已回到管理页".to_string());
+          locked.notice = Some("Previously active account no longer exists; returned to manager".to_string());
           None
         } else if !enabled {
           None
@@ -3159,11 +3198,89 @@ impl SessionManager {
     }
   }
 
+  pub async fn reset_all_app_data(&self, app: &AppHandle) -> Result<ManagerSnapshot, String> {
+    #[cfg(desktop)]
+    {
+      let warm_entries: Vec<WarmDesktopEntry> = {
+        let mut locked = self.inner.lock().await;
+        locked.active_slot = None;
+        locked.warm_pool.drain().map(|(_, entry)| entry).collect()
+      };
+      for entry in warm_entries {
+        Self::close_warm_entry(app, entry);
+      }
+      // Close any leftover non-manager webviews / windows
+      for (label, wv) in app.webviews() {
+        if label != "manager" {
+          let _ = wv.close();
+        }
+      }
+      for (label, win) in app.webview_windows() {
+        if label != "main" && label != "manager" {
+          let _ = win.close();
+        }
+      }
+    }
+    #[cfg(mobile)]
+    {
+      let _ = crate::platform::mobile::reset_all_profiles(app).await;
+    }
+
+    let snap = {
+      let mut locked = self.inner.lock().await;
+      let app_data_dir = locked.app_data_dir.clone();
+      let store_path = app_data_dir.join("accounts.json");
+      let (fresh_store, notice) = locked.storage.reset(&store_path);
+      locked.store = fresh_store;
+      locked.conflicts.clear();
+      locked.active_slot = None;
+      locked.last_active_per_provider.clear();
+      locked.account_page_errors.clear();
+      locked.cookie_identity_hints.clear();
+      locked.recent_synced_cookie_keys.clear();
+      locked.cue_browser_waiting_uuid = None;
+      locked.hark_browser_waiting_uuid = None;
+      locked.dot_browser_waiting_uuid = None;
+      locked.dot_oauth_authorize_url = None;
+      locked.gemini_browser_waiting_uuid = None;
+      locked.active_group_id = None;
+      locked.pending_open_urls.clear();
+      locked.notice = notice;
+      #[cfg(desktop)]
+      {
+        locked.prewarm_failed.clear();
+        locked.cookie_checked_at.clear();
+        locked.in_flight_group_members.clear();
+        locked.desktop_extra_webviews.clear();
+      }
+      let _ = std::fs::remove_dir_all(app_data_dir.join("profiles"));
+      if let Ok(local_dir) = app.path().app_local_data_dir() {
+        let _ = std::fs::remove_dir_all(local_dir.join("profiles"));
+      }
+      if let Ok(cache_dir) = app.path().app_cache_dir() {
+        if let Ok(entries) = std::fs::read_dir(&cache_dir) {
+          for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+              let _ = std::fs::remove_dir_all(&p);
+            } else {
+              let _ = std::fs::remove_file(&p);
+            }
+          }
+        }
+      }
+      crate::providers::sync_custom_providers(&locked.store.custom_providers);
+      Self::snapshot_from_locked(&locked)
+    };
+    self.emit_snapshot(app, &snap);
+    Ok(snap)
+  }
+
   #[cfg(desktop)]
   fn close_warm_entry(app: &AppHandle, entry: WarmDesktopEntry) {
     entry.alive_flag.store(false, Ordering::SeqCst);
     if entry.readiness.borrow().is_ok() {
-      let _ = entry.readiness.send_replace(Err("该账号页面已关闭".to_string()));
+      let _ = entry.readiness.send_replace(Err("Account page was closed".to_string()));
     }
     entry.probe_notify.notify_one();
     if let Some(popup_label) = entry.popup_label {
@@ -4180,7 +4297,7 @@ impl SessionManager {
       dest
     } else {
       std::fs::write(&fallback_dest, bundle.as_bytes())
-        .map_err(|e| format!("写入本地诊断日志失败: {e}"))?;
+        .map_err(|e| format!("Failed to write local diagnostic log: {e}"))?;
       fallback_dest
     };
     crate::observability::record_feature("diag.export");
@@ -4191,7 +4308,7 @@ impl SessionManager {
       saved_local_path: Some(path_str.clone()),
       log_lines,
       byte_size,
-      message: format!("已导出脱敏诊断日志：{path_str}"),
+      message: format!("Exported sanitized diagnostic log: {path_str}"),
     })
   }
 
@@ -4202,7 +4319,7 @@ impl SessionManager {
   ) -> Result<crate::observability::DiagnosticSubmitResult, String> {
     let (meta, official_url, official_token, _) = self.build_diagnostic_meta_and_auth().await;
     let Some(base_url) = official_url else {
-      return Err("当前安装包未配置官方日志接收服务，请改用「导出本地日志」发给开发者".to_string());
+      return Err("Diagnostic upload endpoint is not configured; use Export Local Log instead".to_string());
     };
     let clean_summary = summary.as_deref().unwrap_or("").trim();
     let (logs, log_lines) = crate::observability::read_sanitized_logs(256 * 1024);
@@ -4222,7 +4339,7 @@ impl SessionManager {
       saved_local_path: None,
       log_lines,
       byte_size,
-      message: format!("脱敏日志已上报，工单号：{report_id}"),
+      message: format!("Diagnostic log submitted (ticket: {report_id})"),
     })
   }
 }

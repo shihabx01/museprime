@@ -1,8 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import pkg from "../package.json";
 import type { ManagerSnapshot } from "./types";
+import { getLanguage, setLanguage, tr } from "./i18n";
 
-const APP_VERSION = typeof pkg?.version === "string" && pkg.version ? pkg.version : "0.9.18";
+const APP_VERSION = typeof pkg?.version === "string" && pkg.version ? pkg.version : "0.9.19";
 
 // ---------------------------------------------------------------------------
 // MusePrime v0.9.14 Pro Suite:
@@ -133,6 +134,7 @@ export interface PrimeProCallbacks {
   openPrivacyLock: () => void;
   openAddAccount: () => void;
   syncOverlay: () => void;
+  onLanguageChange?: (lang: "en" | "bn") => void;
 }
 
 const STORAGE_ONBOARDED = "museprime_onboarded_v1";
@@ -141,7 +143,7 @@ const STORAGE_BYOK_THREADS = "museprime_byok_threads_v1";
 const STORAGE_VAULT_CACHE = "museprime_prompt_vault_cache_v1";
 
 let activeModal: PrimeProModalKind = null;
-let guideStep = 0; // 0: Start Here, 1: VPN & Proxy, 2: Power Tools & FAQ
+let guideStep = 0; // 0: How It Works, 1: FAQ, 2: VPN & Proxy, 3: Power Tools
 let byokConfigOpen = false;
 let byokSending = false;
 let byokDraft = "";
@@ -195,6 +197,9 @@ let bugKind: "bug" | "feature" = "bug";
 let bugTitle = "";
 let bugDetails = "";
 let bugContact = "";
+let bugScreenshotBase64 = "";
+let bugScreenshotPreview = "";
+let bugScreenshotName = "";
 let bugSending = false;
 let bugFeedbackMsg = "";
 let bugFeedbackIsError = false;
@@ -278,8 +283,11 @@ export function isPrimeProModalOpen(): boolean {
   return activeModal !== null;
 }
 
-export function openPrimeProModal(kind: Exclude<PrimeProModalKind, null>): void {
+export function openPrimeProModal(kind: Exclude<PrimeProModalKind, null>, initialGuideStep?: number): void {
   activeModal = kind;
+  if (kind === "guide" && typeof initialGuideStep === "number") {
+    guideStep = Math.max(0, Math.min(3, initialGuideStep));
+  }
   if (kind === "byok") {
     const preset = getPreset(byokConfig.presetId);
     const hasKey = Boolean((byokConfig.keys[preset.id] || "").trim()) || preset.id === "custom";
@@ -420,61 +428,85 @@ function renderGuideModal(): string {
       return false;
     }
   })();
+  const isBn = getLanguage() === "bn";
 
   const steps = [
     {
-      tab: "1. Start Here",
-      title: "Welcome to MusePrime — 100% Free & Unlimited",
+      tab: tr("1. How It Works", "১. কীভাবে কাজ করে"),
+      title: tr(
+        "Welcome to MusePrime — 100% Free & Local",
+        "MusePrime-এ স্বাগতম — ১০০% ফ্রি ও নিরাপদ"
+      ),
       body: `
         <div class="pp-callout pp-callout-blue">
-          <strong>What MusePrime IS:</strong> A free, open-source Multi-AI workspace that keeps <b>unlimited</b> accounts (Muse, ChatGPT, Gemini, Claude, DeepSeek, Grok, Manus, Perplexity) logged in inside isolated containers — switch in 1 tap when a free/paid limit ends.
+          <strong>${tr("No MusePrime account needed:", "আলাদা MusePrime অ্যাকাউন্ট লাগে না:")}</strong>
+          ${tr(
+            "Everything stays <b>100% locally on this device</b>. Your PC accounts do <b>NOT</b> automatically sync to your phone unless you manually export/import an encrypted backup.",
+            "সব ডেটা <b>সম্পূর্ণ আপনার এই ডিভাইসেই লোকালি</b> থাকে। পিসির অ্যাকাউন্ট ফোনে অটো-সিঙ্ক হয় <b>না</b> (চাইলে ম্যানুয়ালি এনক্রিপ্টেড ব্যাকআপ এক্সপোর্ট/ইমপোর্ট করতে পারেন)।"
+          )}
         </div>
         <div class="pp-callout pp-callout-amber">
-          <strong>Important Clarity:</strong> MusePrime does <b>NOT</b> auto-create accounts and is <b>NOT</b> a paid subscription hack. You sign in with your own accounts — <b>no API Key required</b> for normal web AIs!
+          <strong>${tr("Multi-account isolation vs Free limits:", "মাল্টি-অ্যাকাউন্ট বনাম ফ্রি লিমিট:")}</strong>
+          ${tr(
+            "MusePrime lets you keep <b>unlimited</b> accounts logged in inside isolated containers and switch in 1 tap. It does <b>NOT</b> auto-create accounts or hack paid quotas.",
+            "MusePrime আপনাকে <b>আনলিমিটেড</b> অ্যাকাউন্ট আলাদা কন্টেইনারে লগইন করে ১-ট্যাপে সুইচ করতে দেয়। এটি অটো-অ্যাকাউন্ট বানায় না বা পেইড কোটা হ্যাক করে না।"
+          )}
         </div>
         <div class="pp-steps-list">
-          <div class="pp-step-row"><span class="pp-step-num">1</span><div><b>Tap "+ Add Account"</b> and pick Muse, ChatGPT, Gemini, Claude, DeepSeek, or Grok.</div></div>
-          <div class="pp-step-row"><span class="pp-step-num">2</span><div><b>Sign in normally</b> — every account saves its own isolated cookies &amp; session.</div></div>
-          <div class="pp-step-row"><span class="pp-step-num">3</span><div><b>Switch in 1 tap</b> anytime without logging out or juggling browser tabs!</div></div>
+          <div class="pp-step-row"><span class="pp-step-num">1</span><div><b>${tr('Tap "+ Add Account"', '"+ Add Account" ট্যাপ করুন')}</b> ${tr("and choose Muse, ChatGPT, Gemini, Claude, DeepSeek, or Grok.", "এবং Muse, ChatGPT, Gemini, Claude, DeepSeek বা Grok বেছে নিন।")}</div></div>
+          <div class="pp-step-row"><span class="pp-step-num">2</span><div><b>${tr("Sign in on the official page", "অফিশিয়াল পেজে লগইন করুন")}</b> — ${tr("your password is never seen or stored by MusePrime.", "আপনার পাসওয়ার্ড MusePrime কখনো দেখে বা রাখে না।")}</div></div>
+          <div class="pp-step-row"><span class="pp-step-num">3</span><div><b>${tr("Switch in 1 tap", "১-ট্যাপে সুইচ করুন")}</b> ${tr("whenever a free limit runs out — no logout needed!", "যখনই ফ্রি লিমিট শেষ হবে — লগআউট করার দরকার নেই!")}</div></div>
         </div>
       `,
     },
     {
-      tab: "2. VPN & Proxy",
-      title: "Country Block, VPN & Multi-Account IP Safety",
+      tab: tr("2. FAQ", "২. FAQ (সাধারণ প্রশ্ন)"),
+      title: tr("Frequently Asked Questions", "সাধারণ প্রশ্ন ও সমাধান"),
+      body: `
+        <div class="pp-steps-list">
+          <div class="pp-step-row"><span class="pp-step-num">Q</span><div><b>${tr("How to create Muse / Gmail accounts without Waiting List?", "Waiting List ছাড়া কীভাবে Muse / Gmail অ্যাকাউন্ট খুলব?")}</b><br/>${tr("Open <b>Chrome Incognito</b> + turn on <b>Proton VPN (Japan)</b>. Avoid <b>Urban VPN</b> — it frequently triggers the Muse waiting list.", "<b>Chrome Incognito</b> খুলুন + <b>Proton VPN (Japan)</b> চালু করুন। <b>Urban VPN</b> এড়িয়ে চলুন — এতে প্রায়ই Muse waiting list আসে।")}</div></div>
+          <div class="pp-step-row"><span class="pp-step-num">Q</span><div><b>${tr("Why is a site asking for card verification?", "কার্ড ভেরিফিকেশন কেন চায়?")}</b><br/>${tr("Any card prompt comes from the <b>AI service itself</b> (Google / Claude / Muse), <b>never</b> from MusePrime. MusePrime is 100% free.", "কার্ড চাইলে সেটা সরাসরি <b>AI সার্ভিস</b> (Google / Claude / Muse) চায় — <b>কখনোই MusePrime না</b>। MusePrime ১০০% ফ্রি।")}</div></div>
+          <div class="pp-step-row"><span class="pp-step-num">Q</span><div><b>${tr('Is seeing "Upgrade" or "Free plan" normal?', '"Upgrade" বা "Free plan" দেখা কি স্বাভাবিক?')}</b><br/>${tr("Yes! Every AI account keeps its own official plan. Add multiple accounts and switch when one reaches its free limit.", "হ্যাঁ! প্রতিটি AI অ্যাকাউন্টে তার নিজস্ব প্ল্যান থাকে। ফ্রি লিমিট শেষ হলে অন্য অ্যাকাউন্টে সুইচ করুন।")}</div></div>
+          <div class="pp-step-row"><span class="pp-step-num">Q</span><div><b>${tr("Same account on PC and phone = same limit?", "একই অ্যাকাউন্ট পিসি ও ফোনে ব্যবহার করলে লিমিট কি একই?")}</b><br/>${tr("Yes — AI limits belong to your account on the provider's server, so using the same login shares that limit everywhere.", "হ্যাঁ — লিমিট AI কোম্পানির সার্ভারে আপনার অ্যাকাউন্টের সাথে যুক্ত, তাই সব ডিভাইসে একই লিমিট শেয়ার হয়।")}</div></div>
+        </div>
+      `,
+    },
+    {
+      tab: tr("3. VPN & Proxy", "৩. VPN ও প্রক্সি"),
+      title: tr("Country Block, VPN & Multi-Account IP Safety", "কান্ট্রি ব্লক, VPN ও প্রক্সি সেটআপ"),
       body: `
         <div class="pp-callout pp-callout-blue">
-          <strong>"Not available in your country" (e.g. Muse in Bangladesh)?</strong><br/>
-          Turn on any regular VPN (ProtonVPN, Cloudflare WARP, etc.) <b>OR</b> assign a dedicated proxy inside MusePrime — no separate VPN app needed!
+          <strong>${tr('"Not available in your country" (e.g. Muse in Bangladesh)?', '"Not available in your country" দেখাচ্ছে?')}</strong><br/>
+          ${tr("Turn on <b>Proton VPN (Japan)</b> or Cloudflare WARP, <b>OR</b> assign a dedicated proxy inside MusePrime per account.", "<b>Proton VPN (Japan)</b> চালু করুন, অথবা প্রতিটি অ্যাকাউন্টে আলাদা প্রক্সি বসিয়ে নিন।")}
         </div>
         <div class="pp-steps-list">
-          <div class="pp-step-row"><span class="pp-step-num">1</span><div>Open <b>+ Add Account → Advanced options</b> (or edit an existing account).</div></div>
-          <div class="pp-step-row"><span class="pp-step-num">2</span><div>Paste a per-account proxy: <code>http://user:pass@ip:port</code>, <code>socks5://ip:port</code>, or add VLESS/VMess/Trojan/Shadowsocks nodes in <b>Proxies</b>.</div></div>
-          <div class="pp-step-row"><span class="pp-step-num">3</span><div>Optionally set a <b>Custom Timezone</b> (e.g. <code>America/New_York</code>) to match your proxy IP.</div></div>
-          <div class="pp-step-row"><span class="pp-step-num">4</span><div><b>Session expired?</b> Tap the <b>↻ Reload</b> button on any account card to refresh &amp; re-login cleanly.</div></div>
+          <div class="pp-step-row"><span class="pp-step-num">1</span><div>${tr("Open <b>+ Add Account → Advanced options</b> (or edit an existing account).", "<b>+ Add Account → Advanced options</b> খুলুন।")}</div></div>
+          <div class="pp-step-row"><span class="pp-step-num">2</span><div>${tr("Paste a per-account proxy: <code>http://user:pass@ip:port</code>, <code>socks5://ip:port</code>, or add nodes in <b>Proxies</b>.", "প্রক্সি বসান: <code>http://user:pass@ip:port</code> বা <code>socks5://ip:port</code>।")}</div></div>
+          <div class="pp-step-row"><span class="pp-step-num">3</span><div>${tr("Optionally set a <b>Custom Timezone</b> (e.g. <code>Asia/Tokyo</code>) to match your VPN/proxy.", "VPN-এর সাথে মিলিয়ে <b>Custom Timezone</b> (যেমন <code>Asia/Tokyo</code>) দিতে পারেন।")}</div></div>
+          <div class="pp-step-row"><span class="pp-step-num">4</span><div>${tr("<b>Session expired?</b> Tap <b>↻ Reload</b> on any account card to refresh &amp; re-login cleanly.", "<b>সেশন এক্সপায়ার হলে</b> কার্ডের <b>↻ Reload</b> বাটনে ট্যাপ করুন।")}</div></div>
         </div>
       `,
     },
     {
-      tab: "3. Power Tools",
-      title: "Pro Tools Built Right Into MusePrime",
+      tab: tr("4. Power Tools", "৪. পাওয়ার টুলস"),
+      title: tr("Pro Tools Built Right Into MusePrime", "MusePrime-এর দারুণ সব ফিচার"),
       body: `
         <div class="pp-feature-grid">
           <div class="pp-feature-item">
-            <div class="pp-feature-title">📡 Broadcast &amp; Compare</div>
-            <div class="pp-feature-desc">Send 1 prompt to multiple AI accounts simultaneously and compare answers side-by-side.</div>
+            <div class="pp-feature-title">✏️ ${tr("1-Tap Rename", "১-ট্যাপে রিনেম")}</div>
+            <div class="pp-feature-desc">${tr("Tap the pencil icon on any account card to give it a clear label like Muse #1 or Work Claude.", "যেকোনো অ্যাকাউন্ট কার্ডের পেন্সিল আইকনে ট্যাপ করে সহজ নাম দিন।")}</div>
           </div>
           <div class="pp-feature-item">
-            <div class="pp-feature-title">⚡ BYOK API Studio</div>
-            <div class="pp-feature-desc">Have your own Gemini, OpenAI, DeepSeek, Groq, or OpenRouter API key? Chat directly with full thread history &amp; Continue Chat!</div>
+            <div class="pp-feature-title">📡 ${tr("Broadcast & Compare", "ব্রডকাস্ট ও তুলনা")}</div>
+            <div class="pp-feature-desc">${tr("Send 1 prompt to multiple AI accounts at once and compare answers side-by-side.", "একই প্রম্পট একসাথে একাধিক AI-তে পাঠিয়ে উত্তর তুলনা করুন।")}</div>
           </div>
           <div class="pp-feature-item">
-            <div class="pp-feature-title">🔒 Privacy PIN Lock</div>
-            <div class="pp-feature-desc">Protect all logged-in sessions with a local 4-digit SHA-256 PIN lock.</div>
+            <div class="pp-feature-title">🔒 ${tr("Privacy PIN Lock", "PIN লক")}</div>
+            <div class="pp-feature-desc">${tr("Protect all logged-in sessions locally with a 4-digit SHA-256 PIN lock.", "৪-সংখ্যার লোকাল PIN দিয়ে সব সেশন সুরক্ষিত রাখুন।")}</div>
           </div>
           <div class="pp-feature-item">
-            <div class="pp-feature-title">🔄 Cross-Device Sync</div>
-            <div class="pp-feature-desc">Sync encrypted sessions across Windows, Linux, macOS, Android &amp; iOS over LAN QR or WebDAV.</div>
+            <div class="pp-feature-title">💾 ${tr("Backup & Vault", "ব্যাকআপ ও ভল্ট")}</div>
+            <div class="pp-feature-desc">${tr("Export encrypted backups to move between PC and phone, and browse ready-to-use prompts.", "পিসি-ফোনে নিতে এনক্রিপ্টেড ব্যাকআপ নিন এবং রেডি প্রম্পট ব্যবহার করুন।")}</div>
           </div>
         </div>
       `,
@@ -489,11 +521,14 @@ function renderGuideModal(): string {
           <div class="pp-modal-brand">
             <img src="/museprime-logo-rounded.png" alt="MusePrime" class="pp-mini-logo" />
             <div>
-              <div class="ph-modal-title">${isFirstVisit ? "Welcome to MusePrime" : "Quick Guide & FAQ"}</div>
-              <div class="ph-modal-sub">Everything you need in 30 seconds</div>
+              <div class="ph-modal-title">${isFirstVisit ? tr("Welcome to MusePrime", "MusePrime-এ স্বাগতম") : tr("Quick Guide & FAQ", "গাইড ও FAQ")}</div>
+              <div class="ph-modal-sub">${tr("Everything you need in 30 seconds", "৩০ সেকেন্ডে সব কিছু জানুন")}</div>
             </div>
           </div>
-          <button class="pp-close-btn" data-pp-close="1" aria-label="Close" type="button">✕</button>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="ph-lang-toggle" data-pp-toggle-lang="1" type="button" title="Switch English / বাংলা">${isBn ? "EN" : "বাংলা"}</button>
+            <button class="pp-close-btn" data-pp-close="1" aria-label="Close" type="button">✕</button>
+          </div>
         </div>
 
         <div class="pp-tabs-row">
@@ -512,13 +547,13 @@ function renderGuideModal(): string {
         </div>
 
         <div class="pp-modal-foot">
-          <button class="ph-btn ph-btn-ghost" data-pp-open-modal="security" type="button">🔒 Privacy &amp; Trust</button>
+          <button class="ph-btn ph-btn-ghost" data-pp-open-modal="security" type="button">🔒 ${tr("Privacy & Trust", "প্রাইভেসি")}</button>
           <div class="pp-foot-right">
-            ${guideStep > 0 ? `<button class="ph-btn ph-btn-ghost" data-pp-guide-step="${guideStep - 1}" type="button">Back</button>` : ""}
+            ${guideStep > 0 ? `<button class="ph-btn ph-btn-ghost" data-pp-guide-step="${guideStep - 1}" type="button">${tr("Back", "পেছনে")}</button>` : ""}
             ${
               guideStep < steps.length - 1
-                ? `<button class="ph-btn ph-btn-primary" data-pp-guide-step="${guideStep + 1}" type="button">Next →</button>`
-                : `<button class="ph-btn ph-btn-primary" data-pp-finish-guide="1" type="button">Get Started 🚀</button>`
+                ? `<button class="ph-btn ph-btn-primary" data-pp-guide-step="${guideStep + 1}" type="button">${tr("Next →", "পরবর্তী →")}</button>`
+                : `<button class="ph-btn ph-btn-primary" data-pp-finish-guide="1" type="button">${tr("Get Started 🚀", "শুরু করুন 🚀")}</button>`
             }
           </div>
         </div>
@@ -617,9 +652,12 @@ function renderBugModal(state: ManagerSnapshot): string {
           bugViewTab === "send"
             ? `
           <div class="pp-modal-body">
-            <div class="pp-tabs-row" style="padding:0;">
-              <button class="pp-tab-btn ${bugKind === "bug" ? "active" : ""}" data-pp-bug-kind="bug" type="button">🐞 Bug Report</button>
-              <button class="pp-tab-btn ${bugKind === "feature" ? "active" : ""}" data-pp-bug-kind="feature" type="button">✨ Feature Idea</button>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div class="pp-tabs-row" style="padding:0;flex:1 1 auto;">
+                <button class="pp-tab-btn ${bugKind === "bug" ? "active" : ""}" data-pp-bug-kind="bug" type="button">🐞 ${tr("Bug Report", "বাগ রিপোর্ট")}</button>
+                <button class="pp-tab-btn ${bugKind === "feature" ? "active" : ""}" data-pp-bug-kind="feature" type="button">✨ ${tr("Feature Idea", "ফিচার আইডিয়া")}</button>
+              </div>
+              <button class="ph-btn ph-btn-ghost pp-btn-sm" data-pp-open-faq="1" type="button">📖 ${tr("Read FAQ first →", "আগে FAQ পড়ুন →")}</button>
             </div>
 
             ${
@@ -629,19 +667,38 @@ function renderBugModal(state: ManagerSnapshot): string {
             }
 
             <label class="pp-field">
-              <span class="pp-field-label">Short Summary (বাংলা বা English)</span>
-              <input id="pp-bug-title" class="pp-input" type="text" placeholder="${bugKind === "bug" ? "e.g. Photo upload issue / Login redirect / Slow load" : "e.g. Add custom shortcut or new platform preset"}" value="${escapeHtml(bugTitle)}" />
+              <span class="pp-field-label">${tr("Short Summary (বাংলা বা English)", "সংক্ষিপ্ত শিরোনাম (বাংলা বা English)")}</span>
+              <input id="pp-bug-title" class="pp-input" type="text" placeholder="${bugKind === "bug" ? tr("e.g. File download issue / Login redirect / Slow load", "যেমন: ফাইল সেভ হচ্ছে না / লগইন সমস্যা") : tr("e.g. Add custom shortcut or new platform preset", "যেমন: নতুন শর্টকাট বা ফিচার")}" value="${escapeHtml(bugTitle)}" />
             </label>
 
             <label class="pp-field">
-              <span class="pp-field-label">Details (কী সমস্যা হচ্ছে বা কী ফিচার চান)</span>
-              <textarea id="pp-bug-details" class="pp-textarea" rows="3" placeholder="${bugKind === "bug" ? "Tell us which platform (Muse / ChatGPT / WhatsApp) and what happened..." : "Describe how this feature would help you..."}">${escapeHtml(bugDetails)}</textarea>
+              <span class="pp-field-label">${tr("Details (কী সমস্যা হচ্ছে বা কী ফিচার চান)", "বিস্তারিত (কী সমস্যা হচ্ছে বা কী ফিচার চান)")}</span>
+              <textarea id="pp-bug-details" class="pp-textarea" rows="3" placeholder="${bugKind === "bug" ? tr("Tell us which platform (Muse / ChatGPT / Claude / Gemini) and what happened...", "কোন প্ল্যাটফর্ম ও কী সমস্যা হয়েছে লিখুন...") : tr("Describe how this feature would help you...", "এই ফিচারটি কীভাবে সাহায্য করবে লিখুন...")}">${escapeHtml(bugDetails)}</textarea>
             </label>
 
             <label class="pp-field">
-              <span class="pp-field-label">Your Name / Telegram / Facebook (Optional — so we can reply)</span>
+              <span class="pp-field-label">${tr("Your Name / Telegram / Facebook (Optional — so we can reply)", "আপনার নাম / Telegram / Facebook (ঐচ্ছিক)")}</span>
               <input id="pp-bug-contact" class="pp-input" type="text" placeholder="e.g. @username or your name" value="${escapeHtml(bugContact)}" />
             </label>
+
+            <div class="pp-field">
+              <span class="pp-field-label">${tr("Screenshot (Optional — helps us fix faster)", "স্ক্রিনশট (ঐচ্ছিক — দ্রুত সমাধানের জন্য)")}</span>
+              <input id="pp-bug-screenshot" type="file" accept="image/*" hidden />
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <button class="ph-btn ph-btn-ghost pp-btn-sm" id="pp-bug-pick-img" type="button">📷 ${bugScreenshotPreview ? tr("Change Screenshot", "স্ক্রিনশট বদলান") : tr("Attach Screenshot", "স্ক্রিনশট যোগ করুন")}</button>
+                ${
+                  bugScreenshotPreview
+                    ? `
+                  <div style="display:inline-flex;align-items:center;gap:8px;padding:4px 8px;border-radius:10px;border:1px solid var(--ph-border-strong);background:var(--ph-surface-2,rgba(148,163,184,0.1));">
+                    <img src="${escapeHtml(bugScreenshotPreview)}" alt="Screenshot preview" style="width:40px;height:40px;object-fit:cover;border-radius:6px;" />
+                    <span style="font-size:11.5px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(bugScreenshotName || "screenshot.jpg")}</span>
+                    <button class="pp-close-btn" id="pp-bug-remove-img" type="button" aria-label="Remove screenshot" style="width:22px;height:22px;font-size:11px;">✕</button>
+                  </div>
+                `
+                    : `<span style="font-size:11.5px;opacity:0.7;">${tr("Auto-compressed JPEG (max 1280px)", "স্বয়ংক্রিয়ভাবে কম্প্রেসড JPEG")}</span>`
+                }
+              </div>
+            </div>
 
             <details class="pp-diag-details">
               <summary>
@@ -1115,11 +1172,28 @@ export function bindPrimeProEvents(state: ManagerSnapshot, cb: PrimeProCallbacks
     });
   });
 
-  // Guide step switching
+  // Guide step switching (0..3)
   document.querySelectorAll<HTMLElement>("[data-pp-guide-step]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.dataset.ppGuideStep ?? "0");
-      guideStep = Number.isFinite(idx) ? Math.max(0, Math.min(2, idx)) : 0;
+      guideStep = Number.isFinite(idx) ? Math.max(0, Math.min(3, idx)) : 0;
+      cb.rerender();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-pp-toggle-lang='1']").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next: "en" | "bn" = getLanguage() === "bn" ? "en" : "bn";
+      setLanguage(next);
+      cb.onLanguageChange?.(next);
+      cb.rerender();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-pp-open-faq='1']").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openPrimeProModal("guide", 1);
+      cb.syncOverlay();
       cb.rerender();
     });
   });
@@ -1187,6 +1261,62 @@ export function bindPrimeProEvents(state: ManagerSnapshot, cb: PrimeProCallbacks
     bugContact = contactInput.value;
   });
 
+  const shotInput = document.querySelector<HTMLInputElement>("#pp-bug-screenshot");
+  document.querySelector<HTMLButtonElement>("#pp-bug-pick-img")?.addEventListener("click", () => {
+    shotInput?.click();
+  });
+  document.querySelector<HTMLButtonElement>("#pp-bug-remove-img")?.addEventListener("click", () => {
+    bugScreenshotBase64 = "";
+    bugScreenshotPreview = "";
+    bugScreenshotName = "";
+    cb.rerender();
+  });
+  shotInput?.addEventListener("change", () => {
+    const file = shotInput.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1280;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          cb.showToast(tr("Could not process image.", "ছবি প্রসেস করা যায়নি।"));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+        const rawB64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+        if (rawB64.length > 1_450_000) {
+          cb.showToast(tr("Screenshot is too large even after compression.", "কম্প্রেস করার পরও স্ক্রিনশটটি অনেক বড়।"));
+          return;
+        }
+        bugScreenshotPreview = dataUrl;
+        bugScreenshotBase64 = rawB64;
+        const baseName = file.name.replace(/\.[^.]+$/, "") || "screenshot";
+        bugScreenshotName = `${baseName}.jpg`;
+        cb.rerender();
+      };
+      img.onerror = () => {
+        cb.showToast(tr("Unsupported image file.", "এই ছবি ফরম্যাট সাপোর্ট করে না।"));
+      };
+      if (typeof reader.result === "string") {
+        img.src = reader.result;
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
   document.querySelector<HTMLElement>("[data-pp-bug-copy='1']")?.addEventListener("click", async () => {
     const contactLine = bugContact.trim() ? `\nContact: ${bugContact.trim()}` : "";
     const summary = `[${bugKind === "bug" ? "Bug Report" : "Feature Request"}] ${bugTitle.trim() || "MusePrime Feedback"}${contactLine}\n${bugDetails.trim() || "(No details provided)"}\n\n---\n${formatAppDiagnostics(state)}`;
@@ -1202,7 +1332,7 @@ export function bindPrimeProEvents(state: ManagerSnapshot, cb: PrimeProCallbacks
   document.querySelector<HTMLElement>("[data-pp-bug-direct='1']")?.addEventListener("click", async () => {
     if (bugSending) return;
     if (!bugTitle.trim() && !bugDetails.trim()) {
-      bugFeedbackMsg = "Please write a short summary or details first.";
+      bugFeedbackMsg = tr("Please write a short summary or details first.", "অনুগ্রহ করে সংক্ষিপ্ত শিরোনাম বা বিবরণ লিখুন।");
       bugFeedbackIsError = true;
       cb.rerender();
       return;
@@ -1221,14 +1351,19 @@ export function bindPrimeProEvents(state: ManagerSnapshot, cb: PrimeProCallbacks
           diagnostics: formatAppDiagnostics(state),
           appVersion: APP_VERSION,
           platform: state.platform || navigator.platform || "unknown",
+          screenshotBase64: bugScreenshotBase64 || null,
+          screenshotName: bugScreenshotBase64 ? bugScreenshotName || "screenshot.jpg" : null,
         },
       });
       if (res.delivered) {
         bugTitle = "";
         bugDetails = "";
+        bugScreenshotBase64 = "";
+        bugScreenshotPreview = "";
+        bugScreenshotName = "";
         bugFeedbackMsg = "✅ " + res.message;
         bugFeedbackIsError = false;
-        cb.showToast("Report sent directly to the MusePrime team!");
+        cb.showToast(tr("Report sent directly to the MusePrime team!", "রিপোর্ট সরাসরি MusePrime টিমের কাছে পাঠানো হয়েছে!"));
       } else {
         const contactLine = bugContact.trim() ? `\nContact: ${bugContact.trim()}` : "";
         const summary = `[${bugKind === "bug" ? "Bug Report" : "Feature Request"}] ${bugTitle.trim()}${contactLine}\n${bugDetails.trim()}\n\n---\n${formatAppDiagnostics(state)}`;

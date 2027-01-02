@@ -1284,14 +1284,14 @@ final class AccountWebViewController: UIViewController, WKNavigationDelegate, WK
       )
     }
     let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+    let abs = url.absoluteString
     if #available(iOS 14.5, *),
        (navigationAction.shouldPerformDownload || (isMainFrame && shouldTreatUrlAsDirectDownload(url, isPopup: webView === popupWebView))),
        (scheme == "https" || scheme == "blob" || scheme == "data"),
-       targetIsAllowed || resolveSourceIsAllowed() {
+       (abs.hasPrefix("blob:null/") || targetIsAllowed || resolveSourceIsAllowed()) {
       decisionHandler(.download)
       return
     }
-    let abs = url.absoluteString
     if abs == "about:blank" || abs.hasPrefix("about:srcdoc") || abs.hasPrefix("blob:null/") || abs.hasPrefix("blob:https://") {
       decisionHandler(.allow)
       return
@@ -1303,6 +1303,9 @@ final class AccountWebViewController: UIViewController, WKNavigationDelegate, WK
       return
     }
     if scheme != "https" {
+      if (scheme == "http" || scheme == "mailto" || scheme == "tel") && navigationAction.navigationType == .linkActivated {
+        UIApplication.shared.open(url, options: [:], completionHandler: nil)
+      }
       if webView === popupWebView && !popupCommitted {
         closePopupWebView()
       }
@@ -1332,6 +1335,14 @@ final class AccountWebViewController: UIViewController, WKNavigationDelegate, WK
         popupDomainLabel.text = "🔒 \(host)"
       }
       decisionHandler(.allow)
+      return
+    }
+    if !targetIsAllowed && navigationAction.navigationType == .linkActivated && !shouldTreatUrlAsDirectDownload(url, isPopup: webView === popupWebView) {
+      UIApplication.shared.open(url, options: [:], completionHandler: nil)
+      if webView === popupWebView && !popupCommitted {
+        closePopupWebView()
+      }
+      decisionHandler(.cancel)
       return
     }
     if navigationAction.request.httpMethod == "GET",

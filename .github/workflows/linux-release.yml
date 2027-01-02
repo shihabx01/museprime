@@ -180,6 +180,7 @@ jobs:
               gh release edit "$TAG" --notes-file updated_body.md
             fi
             echo "Attached Linux .deb & .AppImage to GitHub Release $TAG"
+            python3 scripts/update-latest-manifest.py "$TAG" "${{ github.repository }}" linux "$APPIMAGE" "linux_deb=$DEB" || true
           else
             echo "::warning::Release $TAG does not exist yet — Linux packages uploaded as workflow artifact only."
           fi

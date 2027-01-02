@@ -175,14 +175,25 @@ pub async fn subscribe_events(
 }
 
 #[cfg(mobile)]
-pub async fn set_ui_language(app: &AppHandle, english: bool) -> Result<(), String> {
+pub async fn set_ui_language(app: &AppHandle, english: bool, lang: &str) -> Result<(), String> {
   let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
   bridge
     .0
     .run_mobile_plugin_async::<serde_json::Value>(
       "setUiLanguage",
-      serde_json::json!({ "english": english }),
+      serde_json::json!({ "english": english, "lang": lang }),
     )
+    .await
+    .map(|_| ())
+    .map_err(|err| err.to_string())
+}
+
+#[cfg(mobile)]
+pub async fn reset_all_profiles(app: &AppHandle) -> Result<(), String> {
+  let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
+  bridge
+    .0
+    .run_mobile_plugin_async::<serde_json::Value>("resetAllProfiles", serde_json::json!({}))
     .await
     .map(|_| ())
     .map_err(|err| err.to_string())
