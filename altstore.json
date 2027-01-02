@@ -20,11 +20,11 @@
       "iconURL": "https://raw.githubusercontent.com/shihabx01/museprime/main/public/museprime-logo-rounded.png",
       "tintColor": "#2563EB",
       "category": "productivity",
-      "version": "0.9.18",
-      "versionDate": "2026-12-29T08:42:54Z",
-      "versionDescription": "MusePrime v0.9.18 for iOS 16+ (arm64) — latest fixes, isolated multi-AI containers, and proxy support.",
-      "downloadURL": "https://github.com/shihabx01/museprime/releases/download/v0.9.18/MusePrime_0.9.18_ios.ipa",
-      "size": 18471010,
+      "version": "0.9.19",
+      "versionDate": "2027-01-02T12:25:39Z",
+      "versionDescription": "MusePrime v0.9.19 for iOS 16+ (arm64) — latest fixes, isolated multi-AI containers, and proxy support.",
+      "downloadURL": "https://github.com/shihabx01/museprime/releases/download/v0.9.19/MusePrime_0.9.19_ios.ipa",
+      "size": 18478452,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png",
         "https://raw.githubusercontent.com/shihabx01/museprime/main/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png",
@@ -56,6 +56,14 @@
         ]
       },
       "versions": [
+        {
+          "version": "0.9.19",
+          "date": "2027-01-02T12:25:39Z",
+          "localizedDescription": "MusePrime v0.9.19 for iOS 16+ (arm64) — latest fixes, isolated multi-AI containers, and proxy support.",
+          "downloadURL": "https://github.com/shihabx01/museprime/releases/download/v0.9.19/MusePrime_0.9.19_ios.ipa",
+          "size": 18478452,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "0.9.18",
           "date": "2026-12-29T08:42:54Z",
